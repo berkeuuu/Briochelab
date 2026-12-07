@@ -24,8 +24,6 @@ jobs:
         run: yes | sdkmanager --licenses || true
       - name: APK derle
         run: gradle assembleDebug --no-daemon
-      - name: Room semasini yazdir (gecici)
-        run: find app/build/generated -name 'AppDb_Impl.java' -exec grep -n 'execSQL' {} \; || true
       - name: APK adini duzenle
         run: cp app/build/outputs/apk/debug/app-debug.apk BriocheLab.apk
       - uses: actions/upload-artifact@v4
@@ -55,10 +53,16 @@ jobs:
       - name: Android lisanslarini kabul et
         run: yes | sdkmanager --licenses || true
       - name: Birim testlerini calistir
-        run: gradle testDebugUnitTest --no-daemon
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
       - name: Test raporunu kaydet
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-raporu
           path: app/build/reports/tests/testDebugUnitTest
+      - name: Uctan uca test ekran goruntuleri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekran-goruntuleri
+          path: app/build/screenshots

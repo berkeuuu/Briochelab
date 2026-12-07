@@ -159,6 +159,7 @@ fun RecipeDetailScreen(recipeId: Long) {
             TextEdit("Açıklama", r.description, { upd(r.copy(description = it)) }, minLines = 2, stateKey = recipeId)
             TextEdit("Hedef", r.goal, { upd(r.copy(goal = it)) }, minLines = 2, stateKey = recipeId)
             TextEdit("Serbest notlar", r.notes, { upd(r.copy(notes = it)) }, minLines = 3, stateKey = recipeId)
+            TextEdit("Deneme kodu öneki (ör. AK → AK-001; boşsa BL-yıl-NNN)", r.trialPrefix, { upd(r.copy(trialPrefix = it.trim().uppercase())) }, stateKey = recipeId)
         }
 
         SectionTitle("Sürümler")
@@ -181,6 +182,7 @@ fun RecipeDetailScreen(recipeId: Long) {
                     Text("Malzeme gramajları henüz girilmedi", fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { nav.push(Screen.LabRecipe(v.id)) }, modifier = Modifier.weight(1f)) { Text("Ar-Ge / üretim", fontSize = 12.sp) }
                     OutlinedButton(onClick = { copyFrom = v }, modifier = Modifier.weight(1f)) { Text("Yeni sürüme kopyala", fontSize = 12.sp) }
                     Button(
                         onClick = { nav.push(Screen.NewExperiment(ExpDraft(versionId = v.id, planned = false))) },

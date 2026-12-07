@@ -10,6 +10,7 @@ import android.media.ExifInterface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -262,19 +264,19 @@ fun DateField(label: String, millis: Long, onChange: (Long) -> Unit, enabled: Bo
 
 /** 1-10 puan secici. Secili puana tekrar basinca puan silinir (bos kalir). */
 @Composable
-fun ScoreRow(label: String, value: Int?, onChange: (Int?) -> Unit) {
+fun ScoreRow(label: String, value: Int?, onChange: (Int?) -> Unit, tagKey: String? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row {
             Text(label, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
             Text(if (value == null) "—" else "$value/10", fontWeight = FontWeight.Bold, color = Brown)
         }
-        LazyRow {
-            items((1..10).toList()) { n ->
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
+            for (n in 1..10) {
                 FilterChip(
                     selected = value == n,
                     onClick = { onChange(if (value == n) null else n) },
                     label = { Text(n.toString()) },
-                    modifier = Modifier.padding(end = 4.dp)
+                    modifier = Modifier.padding(end = 4.dp).then(if (tagKey != null) Modifier.testTag(tagKey + "_" + n) else Modifier)
                 )
             }
         }

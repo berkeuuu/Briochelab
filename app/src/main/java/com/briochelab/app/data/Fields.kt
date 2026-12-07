@@ -24,6 +24,8 @@ object Fields {
     val all: List<MField> = listOf(
         MField("ambientTemp", "Ortam sıcaklığı", "°C", G_ENV),
         MField("humidity", "Ortam nemi", "%", G_ENV),
+        MField("flourBrandUsed", "Kullanılan un markası", "", G_ENV, false),
+        MField("flourProteinUsed", "Un protein oranı (paketten)", "%", G_ENV),
 
         MField("mixer", "Mikser", "", G_MIX, false),
         MField("mixSetting", "Karıştırma ayarı", "", G_MIX, false),
@@ -32,6 +34,7 @@ object Fields {
         MField("butterStage", "Tereyağı ekleme aşaması", "", G_MIX, false),
         MField("tangzhongPct", "Tangzhong oranı (una göre)", "%", G_MIX),
         MField("prefermentNote", "Ön hamur kullanımı", "", G_MIX, false),
+        MField("poolishMin", "Poolish bekleme süresi", "dk", G_MIX),
 
         MField("bulkMin", "İlk fermantasyon süresi", "dk", G_BULK),
         MField("bulkRisePct", "Fermantasyon sonu hacim artışı", "%", G_BULK),
@@ -50,6 +53,7 @@ object Fields {
         MField("ovenSetC", "Fırın ayar sıcaklığı", "°C", G_BAKE),
         MField("ovenMeasC", "Ölçülen gerçek fırın sıcaklığı", "°C", G_BAKE),
         MField("bakeMin", "Pişirme süresi", "dk", G_BAKE),
+        MField("internalTemp", "Ekmek iç sıcaklığı (merkez)", "°C", G_BAKE),
         MField("weightBefore", "Pişirme öncesi ağırlık (parça)", "g", G_BAKE),
         MField("weightAfter", "Pişirme sonrası ağırlık (parça)", "g", G_BAKE),
 
@@ -78,14 +82,18 @@ data class Criterion(val key: String, val label: String)
 object Criteria {
     val all: List<Criterion> = listOf(
         Criterion("softness", "Yumuşaklık"),
-        Criterion("crumb", "Lifli iç doku"),
+        Criterion("elasticity", "Elastikiyet"),
+        Criterion("innerTexture", "İç doku"),
+        Criterion("crumb", "Lifli yapı"),
         Criterion("aroma", "Aroma"),
+        Criterion("butterTaste", "Tereyağı tadı"),
+        Criterion("sweetness", "Tatlılık"),
+        Criterion("color", "Kabuk rengi"),
+        Criterion("slicing", "Kesilebilirlik"),
+        Criterion("sauce", "Sos dayanımı"),
         Criterion("volume", "Hacim"),
         Criterion("height", "Yükseklik"),
         Criterion("roundness", "Yuvarlak form"),
-        Criterion("color", "Yüzey rengi"),
-        Criterion("slicing", "Dilimleme kalitesi"),
-        Criterion("sauce", "Sos dayanımı"),
         Criterion("day1Soft", "İlk gün yumuşaklık"),
         Criterion("nextDaySoft", "Ertesi gün yumuşaklık"),
         Criterion("overall", "Genel kalite")
@@ -107,6 +115,10 @@ fun SensoryEvaluation.score(key: String): Int? = when (key) {
     "day1Soft" -> day1Soft
     "nextDaySoft" -> nextDaySoft
     "overall" -> overall
+    "elasticity" -> elasticity
+    "butterTaste" -> butterTaste
+    "sweetness" -> sweetness
+    "innerTexture" -> innerTexture
     else -> null
 }
 
@@ -123,6 +135,10 @@ fun SensoryEvaluation.withScore(key: String, v: Int?): SensoryEvaluation = when 
     "day1Soft" -> copy(day1Soft = v)
     "nextDaySoft" -> copy(nextDaySoft = v)
     "overall" -> copy(overall = v)
+    "elasticity" -> copy(elasticity = v)
+    "butterTaste" -> copy(butterTaste = v)
+    "sweetness" -> copy(sweetness = v)
+    "innerTexture" -> copy(innerTexture = v)
     else -> this
 }
 

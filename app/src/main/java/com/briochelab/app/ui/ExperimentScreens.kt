@@ -97,7 +97,7 @@ fun NewExperimentScreen(draft: ExpDraft?) {
     }
     val prefill = remember { mutableStateMapOf<String, ProcessMeasurement>() }
 
-    LaunchedEffect(Unit) { nextCode = repo.nextExperimentCode() }
+    LaunchedEffect(versionId) { nextCode = repo.nextExperimentCode(repo.prefixForVersion(versionId)) }
 
     // Ayni recetenin son denemesini otomatik oner (yalnizca onceki deney secilmemisse)
     LaunchedEffect(versionId, exps.size, versions.size) {

@@ -47,6 +47,63 @@ class Repo(private val ctx: Context, val db: AppDb) {
         for (c in Cat.all) {
             if (c !in existing) dao.upsertProperty(IngredientProperty(c, Cat.defaultWater[c]))
         }
+        // Fiyat listesi: yalnizca eksik anahtarlar eklenir, kullanicinin duzenledigi fiyatlar ezilmez.
+        val havePrices = dao.pricesOnce().map { it.key }.toSet()
+        for (p in Seeds.prices) if (p.key !in havePrices) dao.upsertPrice(p)
+        // Ar-Ge receteleri ilk acilista bir kez eklenir; kullanici silerse geri gelmez.
+        val prefs = ctx.getSharedPreferences("briochelab", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(Seeds.PREF_KEY, false)) {
+            installMissingSeeds()
+            prefs.edit().putBoolean(Seeds.PREF_KEY, true).apply()
+        }
+    }
+
+    /** Kodu (R-AK, R-ZL, R-MX) veritabaninda olmayan Ar-Ge recetelerini ekler. Eklenen sayisini dondurur. */
+    suspend fun installMissingSeeds(): Int {
+        var n = 0
+        for (sr in Seeds.all) {
+            if (dao.recipeByCode(sr.code) == null) {
+                installSeed(sr)
+                n++
+            }
+        }
+        return n
+    }
+
+    suspend fun installSeed(sr: SeedRecipe): Long = db.withTransaction {
+        val now = AppClock.now()
+        val rid = dao.insertRecipe(
+            Recipe(code = sr.code, name = sr.name, description = sr.description, goal = sr.goal,
+                notes = "Deneysel reçete – test edilmedi. Akali ve Zula'nın gerçek reçeteleri kamuya açık değildir.",
+                createdAt = now, trialPrefix = sr.prefix)
+        )
+        val total = sr.ings.filter { it.inFormula }.sumOf { it.grams }
+        val vid = dao.insertVersion(
+            RecipeVersion(
+                recipeId = rid, versionNo = 1, createdAt = now,
+                note = "Araştırma raporundan (1000 g un) 500 g una ölçeklenmiş ilk deneysel sürüm.",
+                flourType = sr.flourType, yeastType = "İnstant kuru maya",
+                mixMethod = sr.mixMethod, fermentMethod = sr.fermentMethod, bakeMethod = sr.bakeMethod,
+                expectedDoughG = total, targetPieceG = sr.pieceG, lossPct = null
+            )
+        )
+        sr.ings.forEachIndexed { idx, i ->
+            dao.insertIngredient(
+                Ingredient(versionId = vid, name = i.name, category = i.cat, grams = i.grams, waterPercent = i.water,
+                    sortOrder = idx, component = i.comp, inFormula = i.inFormula, priceKey = i.priceKey)
+            )
+        }
+        dao.upsertProfile(sr.profile.copy(versionId = vid))
+        dao.insertSteps(sr.steps.mapIndexed { idx, st ->
+            ProtocolStep(
+                versionId = vid, stage = st.stage, stageTitle = Seeds.stageTitles[st.stage] ?: "", sortOrder = idx,
+                title = st.title, body = st.body, params = st.params, checkText = st.check, warning = st.warning,
+                expected = st.expected, timerMin = st.tMin, timerMax = st.tMax, timerLabel = st.tLabel,
+                measureKeys = st.measure, durationKey = st.durKey, dayOffset = st.day, parallel = st.parallel,
+                optional = st.optional
+            )
+        })
+        rid
     }
 
     // ------------------------------------------------------------------ Receteler
@@ -95,7 +152,33 @@ class Repo(private val ctx: Context, val db: AppDb) {
             dao.insertIngredient(i.copy(id = 0, versionId = vid, grams = scaled?.get(idx) ?: i.grams))
         }
         dao.costOnce(versionId)?.let { dao.upsertCost(it.copy(id = 0, versionId = vid)) }
+        copyLabData(versionId, vid)
         vid
+    }
+
+    private suspend fun copyLabData(fromVersion: Long, toVersion: Long) {
+        dao.profileOnce(fromVersion)?.let { dao.upsertProfile(it.copy(versionId = toVersion)) }
+        val steps = dao.stepsOnce(fromVersion)
+        if (steps.isNotEmpty()) dao.insertSteps(steps.map { it.copy(id = 0, versionId = toVersion) })
+    }
+
+    /** Bir surumu (malzeme, protokol, profil) yeni ve bagimsiz bir receteye kopyalar. */
+    suspend fun copyToNewRecipe(versionId: Long, name: String, prefix: String): Long? = db.withTransaction {
+        val src = dao.getVersion(versionId) ?: return@withTransaction null
+        val srcRecipe = dao.getRecipe(src.recipeId)
+        val count = dao.dumpRecipes().size
+        val now = AppClock.now()
+        val rid = dao.insertRecipe(
+            Recipe(code = "R-" + (count + 1).toString().padStart(3, '0'), name = name.ifBlank { (srcRecipe?.name ?: "Reçete") + " (kopya)" },
+                description = srcRecipe?.description ?: "", goal = srcRecipe?.goal ?: "",
+                notes = "Kaynak: " + (srcRecipe?.code ?: "") + " v" + src.versionNo, createdAt = now, trialPrefix = prefix.trim().uppercase())
+        )
+        val vid = dao.insertVersion(src.copy(id = 0, recipeId = rid, versionNo = 1, parentVersionId = null, createdAt = now,
+            note = "Kopya: " + (srcRecipe?.name ?: "") + " v" + src.versionNo))
+        for (i in dao.ingredientsOfOnce(versionId)) dao.insertIngredient(i.copy(id = 0, versionId = vid))
+        dao.costOnce(versionId)?.let { dao.upsertCost(it.copy(id = 0, versionId = vid)) }
+        copyLabData(versionId, vid)
+        rid
     }
 
     suspend fun deleteRecipeIfUnused(recipeId: Long): Boolean {
@@ -109,9 +192,9 @@ class Repo(private val ctx: Context, val db: AppDb) {
 
     // ------------------------------------------------------------------ Deneyler
 
-    suspend fun nextExperimentCode(): String {
+    suspend fun nextExperimentCode(trialPrefix: String = ""): String {
         val year = Calendar.getInstance().get(Calendar.YEAR)
-        val prefix = "BL-$year-"
+        val prefix = if (trialPrefix.isNotBlank()) trialPrefix.trim().uppercase() + "-" else "BL-$year-"
         var max = 0
         for (c in dao.codesWithPrefix(prefix)) {
             val n = c.removePrefix(prefix).toIntOrNull()
@@ -120,9 +203,22 @@ class Repo(private val ctx: Context, val db: AppDb) {
         return prefix + (max + 1).toString().padStart(3, '0')
     }
 
+    suspend fun prefixForVersion(versionId: Long?): String {
+        val v = versionId?.let { dao.getVersion(it) } ?: return ""
+        return dao.getRecipe(v.recipeId)?.trialPrefix ?: ""
+    }
+
+    /** Recete surumunun o anki halinin degismez kopyasi (deneme kaydina yazilir). */
+    suspend fun snapshotJson(versionId: Long?): String {
+        val v = versionId?.let { dao.getVersion(it) } ?: return ""
+        val r = dao.getRecipe(v.recipeId)
+        return RecipeSnapshot.encode(r, v, dao.ingredientsOfOnce(v.id), AppClock.now())
+    }
+
     suspend fun createExperiment(e: Experiment, variables: List<ExperimentVariable>, prefill: Map<String, ProcessMeasurement>): Long = db.withTransaction {
-        val now = System.currentTimeMillis()
-        val id = dao.insertExperiment(e.copy(id = 0, code = nextExperimentCode(), createdAt = now))
+        val now = AppClock.now()
+        val code = nextExperimentCode(prefixForVersion(e.versionId))
+        val id = dao.insertExperiment(e.copy(id = 0, code = code, createdAt = now, recipeSnapshot = snapshotJson(e.versionId)))
         val items = ArrayList<ChecklistItem>()
         for ((stage, texts) in Stages.checklist) {
             texts.forEachIndexed { idx, t -> items.add(ChecklistItem(experimentId = id, stage = stage, text = t, sortOrder = idx)) }
@@ -234,7 +330,8 @@ class Repo(private val ctx: Context, val db: AppDb) {
     suspend fun dumpAll(): BackupData = BackupData(
         dao.dumpRecipes(), dao.dumpVersions(), dao.dumpIngredients(), dao.dumpProperties(), dao.dumpCosts(),
         dao.dumpExperiments(), dao.dumpVariables(), dao.dumpMeasurements(), dao.dumpChecklist(), dao.dumpNotes(),
-        dao.dumpPhotos(), dao.dumpEvaluations(), dao.dumpRecs()
+        dao.dumpPhotos(), dao.dumpEvaluations(), dao.dumpRecs(), dao.dumpProfiles(), dao.dumpSteps(),
+        dao.dumpStaling(), dao.dumpPrices()
     )
 
     suspend fun exportJson(kind: String = "JSON"): String {
@@ -272,6 +369,13 @@ class Repo(private val ctx: Context, val db: AppDb) {
             dao.putPhotos(d.photos)
             dao.putEvaluations(d.evaluations)
             dao.putRecs(d.recs)
+            dao.putProfiles(d.profiles)
+            dao.putSteps(d.steps)
+            dao.putStaling(d.staling)
+            if (d.prices.isNotEmpty()) {
+                dao.clearPrices()
+                dao.putPrices(d.prices)
+            }
         }
         ensureDefaults()
         return RestoreResult(d.itemCount(), 0)
@@ -319,6 +423,13 @@ class Repo(private val ctx: Context, val db: AppDb) {
             dao.insertChecklistItems(items)
             for (x in d.evaluations) { val id = expMap[x.experimentId] ?: continue; dao.upsertEvaluation(x.copy(id = 0, experimentId = id)); added++ }
             for (x in d.recs) { val id = expMap[x.experimentId] ?: continue; dao.upsertRec(x.copy(id = 0, experimentId = id)); added++ }
+            for (x in d.profiles) { val vid = versionMap[x.versionId] ?: continue; dao.upsertProfile(x.copy(versionId = vid)); added++ }
+            val newSteps = ArrayList<ProtocolStep>()
+            for (x in d.steps) { val vid = versionMap[x.versionId] ?: continue; newSteps.add(x.copy(id = 0, versionId = vid)); added++ }
+            if (newSteps.isNotEmpty()) dao.insertSteps(newSteps)
+            for (x in d.staling) { val id = expMap[x.experimentId] ?: continue; dao.upsertStaling(x.copy(id = 0, experimentId = id)); added++ }
+            val havePrices = dao.dumpPrices().map { it.key }.toSet()
+            for (x in d.prices) if (x.key !in havePrices) { dao.upsertPrice(x); added++ }
             for (x in d.photos) {
                 val eid = x.experimentId?.let { expMap[it] }
                 val vid = x.versionId?.let { versionMap[it] }
@@ -381,6 +492,6 @@ class Repo(private val ctx: Context, val db: AppDb) {
     }
 
     companion object {
-        const val APP_VERSION = "1.0.0"
+        const val APP_VERSION = "1.1.0"
     }
 }

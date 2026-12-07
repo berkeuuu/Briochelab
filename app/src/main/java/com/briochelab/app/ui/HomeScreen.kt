@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,7 +95,13 @@ fun HomeScreen() {
         }
     }
 
+    val runs by rememberFlow(emptyList<com.briochelab.app.data.ProductionRun>()) { dao.activeRuns() }
     Page {
+        ClickableCard(onClick = { nav.push(Screen.LabHome) }, tint = BrownLight, modifier = androidx.compose.ui.Modifier.testTag("open_lab")) {
+            Text("Ar-Ge Laboratuvarı", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Brown)
+            Text("Akali · Zula · BriocheLab Signature deneysel reçeteleri, adım adım üretim, alışveriş listesi, 0/24/48 saat testi", fontSize = 13.sp)
+            if (runs.isNotEmpty()) Text("Devam eden üretim: " + runs.size, fontWeight = FontWeight.Bold, color = CalcInk)
+        }
         if (exps.isEmpty() && recipes.isEmpty()) {
             CardBox(tint = BrownLight) {
                 Text("Hoş geldin!", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Brown)
