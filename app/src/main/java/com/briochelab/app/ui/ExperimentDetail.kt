@@ -2,6 +2,7 @@
 
 package com.briochelab.app.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,7 +84,7 @@ private class Ctx(
     val allExps: List<Experiment>
 )
 
-private val tabNames = listOf("Genel", "Koşullar", "Kontrol listesi", "Notlar", "Fotoğraflar", "Değerlendirme", "Öneriler")
+private val tabNames = listOf("Genel", "Koşullar", "Kontrol listesi", "Notlar", "Fotoğraflar", "Değerlendirme", "Öneriler", "0/24/48 s")
 
 private val criticalFields = listOf(
     "doughTemp" to "Yoğurma sonu hamur sıcaklığı",
@@ -170,7 +172,8 @@ fun ExperimentDetailScreen(id: Long, tab: Int) {
                         saver.save { repo.saveEvaluation(n) }
                     }
                 )
-                else -> TabAdvice(ctx, recs, evLoaded)
+                6 -> TabAdvice(ctx, recs, evLoaded)
+                else -> StalingScreen(id)
             }
         }
     }
@@ -250,6 +253,27 @@ private fun TabGeneral(c: Ctx, onComplete: () -> Unit, onDelete: () -> Unit) {
                 "PLANNED" -> Button(onClick = { c.upd(e.copy(status = "ACTIVE")) }, modifier = Modifier.fillMaxWidth()) { Text("Denemeyi başlat") }
                 "ACTIVE" -> Button(onClick = onComplete, modifier = Modifier.fillMaxWidth()) { Text("Deneyi tamamla") }
                 else -> OutlinedButton(onClick = { c.upd(e.copy(status = "ACTIVE", completedAt = null)) }, modifier = Modifier.fillMaxWidth()) { Text("Yeniden aç") }
+            }
+        }
+
+        val runFlow by rememberFlow<com.briochelab.app.data.ProductionRun?>(null, c.id) { c.repo.dao.runOfExperiment(c.id) }
+        val pr = runFlow
+        if (pr != null) {
+            Button(onClick = { c.nav.push(Screen.Production(pr.id)) }, modifier = Modifier.fillMaxWidth().testTag("open_production")) {
+                Text(if (pr.status == "ACTIVE") "Adım adım üretime dön (aşama " + pr.currentStage + ")" else "Üretim adımlarını görüntüle")
+            }
+        }
+        OutlinedButton(onClick = { c.nav.push(Screen.Staling(c.id)) }, modifier = Modifier.fillMaxWidth()) { Text("0 / 24 / 48 saat testi") }
+
+        val snap = com.briochelab.app.data.RecipeSnapshot.decode(e.recipeSnapshot)
+        if (snap != null) {
+            SectionTitle("Deneme anındaki reçete (değişmez kayıt)")
+            CardBox(tint = BrownLight) {
+                Text(snap.recipeCode + " · " + snap.recipeName + " · v" + snap.versionNo + " · " + Util.dateTime(snap.takenAt), fontSize = 12.sp, color = Brown)
+                for (i in snap.ings) {
+                    Text((if (i.component.isNotBlank()) i.component + " · " else "") + i.name + ": " + Fmt.num(i.grams, 2) + " g" + (if (!i.inFormula) " (formül dışı)" else ""), fontSize = 13.sp, modifier = Modifier.testTag("snap_" + i.name))
+                }
+                Hint("Bu liste deneme oluşturulduğu anda kaydedildi; reçete sonradan değişse de bu deneme için aynı kalır.")
             }
         }
 
@@ -564,7 +588,7 @@ private fun TabEvaluation(c: Ctx, evLoaded: Boolean, saved: SensoryEvaluation?, 
 
         SectionTitle("Puanlar (1–10)")
         for (cr in Criteria.all) {
-            ScoreRow(cr.label, ev.score(cr.key)) { v -> onChange(ev.withScore(cr.key, v)) }
+            ScoreRow(cr.label, ev.score(cr.key), { v -> onChange(ev.withScore(cr.key, v)) }, tagKey = "score_" + cr.key)
         }
 
         MeasurementEditor(
@@ -586,6 +610,12 @@ private fun TabEvaluation(c: Ctx, evLoaded: Boolean, saved: SensoryEvaluation?, 
         TextEdit("Serbest değerlendirme", ev.freeText, { onChange(ev.copy(freeText = it)) }, minLines = 3, stateKey = c.id)
         TextEdit("Başarısızlık veya beklenmeyen sonuçlar", ev.failures, { onChange(ev.copy(failures = it)) }, minLines = 3, stateKey = c.id)
         TextEdit("Bir sonraki deney için önerin", ev.nextSuggestion, { onChange(ev.copy(nextSuggestion = it)) }, minLines = 3, stateKey = c.id)
+        Text("Bir sonraki denemede değiştirilecek parametre (tek değişken önerilir)", fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
+            for (pn in com.briochelab.app.data.Seeds.nextParams) {
+                Chip(pn, ev.nextParam == pn) { onChange(ev.copy(nextParam = if (ev.nextParam == pn) "" else pn)) }
+            }
+        }
 
         SectionTitle("Sonuç özeti")
         val scored = Criteria.all.filter { ev.score(it.key) != null }

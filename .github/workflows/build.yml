@@ -26,11 +26,20 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - name: APK adini duzenle
         run: cp app/build/outputs/apk/debug/app-debug.apk BriocheLab.apk
+      - name: APK'yi ayri dala yukle (dal derlemeleri icin)
+        if: github.ref != 'refs/heads/main'
+        run: |
+          mkdir -p /tmp/apkdal && cp BriocheLab.apk /tmp/apkdal/ && cd /tmp/apkdal
+          git init -q && git checkout -q -b ci-apk
+          git -c user.name=ci -c user.email=ci@example.com add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "APK ${GITHUB_RUN_ID} ${GITHUB_SHA}"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-apk
       - uses: actions/upload-artifact@v4
         with:
           name: BriocheLab-APK
           path: BriocheLab.apk
       - name: Surum sayfasina yukle
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -52,10 +61,27 @@ jobs:
       - name: Android lisanslarini kabul et
         run: yes | sdkmanager --licenses || true
       - name: Birim testlerini calistir
-        run: gradle testDebugUnitTest --no-daemon
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
       - name: Test raporunu kaydet
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-raporu
           path: app/build/reports/tests/testDebugUnitTest
+      - name: Ekran goruntulerini ve test sonuclarini ayri dala yukle
+        if: always()
+        run: |
+          mkdir -p app/build/screenshots
+          cp -r app/build/test-results/testDebugUnitTest app/build/screenshots/test-results 2>/dev/null || true
+          cd app/build/screenshots
+          git init -q
+          git checkout -q -b ci-ekran-goruntuleri
+          git -c user.name=ci -c user.email=ci@example.com add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "CI ${GITHUB_RUN_ID}"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-ekran-goruntuleri
+      - name: Uctan uca test ekran goruntuleri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekran-goruntuleri
+          path: app/build/screenshots

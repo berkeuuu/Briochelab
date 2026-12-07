@@ -10,6 +10,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -262,16 +264,121 @@ interface BDao {
     @Query("DELETE FROM experiments") suspend fun clearExperiments()
     @Query("DELETE FROM experiment_photos") suspend fun clearPhotos()
     @Query("DELETE FROM ingredient_properties") suspend fun clearProperties()
+
+    // ---- Ar-Ge: profil, protokol, uretim ----
+    @Query("SELECT * FROM recipe_profiles WHERE versionId = :versionId")
+    fun profileOf(versionId: Long): Flow<RecipeProfile?>
+
+    @Query("SELECT * FROM recipe_profiles WHERE versionId = :versionId")
+    suspend fun profileOnce(versionId: Long): RecipeProfile?
+
+    @Query("SELECT * FROM recipe_profiles")
+    fun allProfiles(): Flow<List<RecipeProfile>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProfile(p: RecipeProfile)
+
+    @Query("SELECT * FROM protocol_steps WHERE versionId = :versionId ORDER BY stage, sortOrder, id")
+    fun stepsOf(versionId: Long): Flow<List<ProtocolStep>>
+
+    @Query("SELECT * FROM protocol_steps WHERE versionId = :versionId ORDER BY stage, sortOrder, id")
+    suspend fun stepsOnce(versionId: Long): List<ProtocolStep>
+
+    @Query("SELECT * FROM protocol_steps ORDER BY versionId, stage, sortOrder, id")
+    fun allSteps(): Flow<List<ProtocolStep>>
+
+    @Insert
+    suspend fun insertSteps(l: List<ProtocolStep>)
+
+    @Query("SELECT * FROM production_runs WHERE id = :id")
+    fun run(id: Long): Flow<ProductionRun?>
+
+    @Query("SELECT * FROM production_runs WHERE id = :id")
+    suspend fun runOnce(id: Long): ProductionRun?
+
+    @Query("SELECT * FROM production_runs WHERE status = 'ACTIVE' ORDER BY startedAt DESC")
+    fun activeRuns(): Flow<List<ProductionRun>>
+
+    @Query("SELECT * FROM production_runs WHERE experimentId = :expId ORDER BY startedAt DESC LIMIT 1")
+    fun runOfExperiment(expId: Long): Flow<ProductionRun?>
+
+    @Insert
+    suspend fun insertRun(r: ProductionRun): Long
+
+    @Update
+    suspend fun updateRun(r: ProductionRun)
+
+    @Query("SELECT * FROM run_items WHERE runId = :runId")
+    fun runItems(runId: Long): Flow<List<RunItem>>
+
+    @Query("SELECT * FROM run_items WHERE runId = :runId")
+    suspend fun runItemsOnce(runId: Long): List<RunItem>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRunItem(i: RunItem)
+
+    @Query("SELECT * FROM run_timers WHERE runId = :runId ORDER BY startedAt")
+    fun timersOf(runId: Long): Flow<List<RunTimer>>
+
+    @Query("SELECT * FROM run_timers WHERE runId = :runId ORDER BY startedAt")
+    suspend fun timersOnce(runId: Long): List<RunTimer>
+
+    @Query("SELECT * FROM run_timers WHERE id = :id")
+    suspend fun timerOnce(id: Long): RunTimer?
+
+    @Insert
+    suspend fun insertTimer(t: RunTimer): Long
+
+    @Update
+    suspend fun updateTimer(t: RunTimer)
+
+    @Delete
+    suspend fun deleteTimer(t: RunTimer)
+
+    // ---- 0/24/48 saat testi ----
+    @Query("SELECT * FROM staling_checks WHERE experimentId = :expId ORDER BY hourMark")
+    fun stalingOf(expId: Long): Flow<List<StalingCheck>>
+
+    @Query("SELECT * FROM staling_checks")
+    fun allStaling(): Flow<List<StalingCheck>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStaling(c: StalingCheck)
+
+    // ---- Fiyat listesi ----
+    @Query("SELECT * FROM prices ORDER BY label")
+    fun prices(): Flow<List<PriceEntry>>
+
+    @Query("SELECT * FROM prices")
+    suspend fun pricesOnce(): List<PriceEntry>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPrice(p: PriceEntry)
+
+    @Query("SELECT * FROM recipes WHERE code = :code LIMIT 1")
+    suspend fun recipeByCode(code: String): Recipe?
+
+    @Query("SELECT * FROM recipe_profiles") suspend fun dumpProfiles(): List<RecipeProfile>
+    @Query("SELECT * FROM protocol_steps") suspend fun dumpSteps(): List<ProtocolStep>
+    @Query("SELECT * FROM staling_checks") suspend fun dumpStaling(): List<StalingCheck>
+    @Query("SELECT * FROM prices") suspend fun dumpPrices(): List<PriceEntry>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putProfiles(l: List<RecipeProfile>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putSteps(l: List<ProtocolStep>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putStaling(l: List<StalingCheck>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putPrices(l: List<PriceEntry>)
+    @Query("DELETE FROM prices") suspend fun clearPrices()
 }
+
 
 @Database(
     entities = [
         Recipe::class, RecipeVersion::class, Ingredient::class, IngredientProperty::class, CostRecord::class,
         Experiment::class, ExperimentVariable::class, ProcessMeasurement::class, ChecklistItem::class,
         ExperimentNote::class, ExperimentPhoto::class, SensoryEvaluation::class, ExperimentRecommendation::class,
-        BackupMetadata::class
+        BackupMetadata::class, RecipeProfile::class, ProtocolStep::class, ProductionRun::class, RunItem::class,
+        RunTimer::class, StalingCheck::class, PriceEntry::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDb : RoomDatabase() {
@@ -281,6 +388,48 @@ abstract class AppDb : RoomDatabase() {
         @Volatile
         private var inst: AppDb? = null
 
+        /**
+         * Surum 1 -> 2: yalnizca yeni sutun ve tablo ekler. Mevcut kayitlara dokunmaz; eski satirlar
+         * yeni sutunlarda varsayilan degerleri alir.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (sql in MIGRATION_1_2_SQL) db.execSQL(sql)
+            }
+        }
+
+        val MIGRATION_1_2_SQL: List<String> = listOf(
+            "ALTER TABLE `recipes` ADD COLUMN `trialPrefix` TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE `ingredients` ADD COLUMN `component` TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE `ingredients` ADD COLUMN `inFormula` INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE `ingredients` ADD COLUMN `priceKey` TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE `experiments` ADD COLUMN `recipeSnapshot` TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE `sensory_evaluations` ADD COLUMN `elasticity` INTEGER",
+            "ALTER TABLE `sensory_evaluations` ADD COLUMN `butterTaste` INTEGER",
+            "ALTER TABLE `sensory_evaluations` ADD COLUMN `sweetness` INTEGER",
+            "ALTER TABLE `sensory_evaluations` ADD COLUMN `innerTexture` INTEGER",
+            "ALTER TABLE `sensory_evaluations` ADD COLUMN `nextParam` TEXT NOT NULL DEFAULT ''",
+            "CREATE TABLE IF NOT EXISTS `recipe_profiles` (`versionId` INTEGER NOT NULL, `purpose` TEXT NOT NULL, `targetTexture` TEXT NOT NULL, `techniques` TEXT NOT NULL, `advantages` TEXT NOT NULL, `risks` TEXT NOT NULL, `evidence` TEXT NOT NULL, `experimental` INTEGER NOT NULL, PRIMARY KEY(`versionId`), FOREIGN KEY(`versionId`) REFERENCES `recipe_versions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE TABLE IF NOT EXISTS `protocol_steps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `versionId` INTEGER NOT NULL, `stage` INTEGER NOT NULL, `stageTitle` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, `title` TEXT NOT NULL, `body` TEXT NOT NULL, `params` TEXT NOT NULL, `checkText` TEXT NOT NULL, `warning` TEXT NOT NULL, `expected` TEXT NOT NULL, `timerMin` INTEGER, `timerMax` INTEGER, `timerLabel` TEXT NOT NULL, `measureKeys` TEXT NOT NULL, `durationKey` TEXT NOT NULL, `dayOffset` INTEGER NOT NULL, `parallel` INTEGER NOT NULL, `optional` INTEGER NOT NULL, FOREIGN KEY(`versionId`) REFERENCES `recipe_versions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE INDEX IF NOT EXISTS `index_protocol_steps_versionId` ON `protocol_steps` (`versionId`)",
+            "CREATE TABLE IF NOT EXISTS `production_runs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `versionId` INTEGER NOT NULL, `experimentId` INTEGER, `startedAt` INTEGER NOT NULL, `finishedAt` INTEGER, `status` TEXT NOT NULL, `currentStage` INTEGER NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS `index_production_runs_versionId` ON `production_runs` (`versionId`)",
+            "CREATE TABLE IF NOT EXISTS `run_items` (`runId` INTEGER NOT NULL, `itemKey` TEXT NOT NULL, `done` INTEGER NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`runId`, `itemKey`), FOREIGN KEY(`runId`) REFERENCES `production_runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE TABLE IF NOT EXISTS `run_timers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `runId` INTEGER NOT NULL, `stepId` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endsAt` INTEGER NOT NULL, `maxEndsAt` INTEGER NOT NULL, `stoppedAt` INTEGER, `label` TEXT NOT NULL, FOREIGN KEY(`runId`) REFERENCES `production_runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE INDEX IF NOT EXISTS `index_run_timers_runId` ON `run_timers` (`runId`)",
+            "CREATE TABLE IF NOT EXISTS `staling_checks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `experimentId` INTEGER NOT NULL, `hourMark` INTEGER NOT NULL, `measuredAt` INTEGER NOT NULL, `storage` TEXT NOT NULL, `ambientC` REAL, `weightG` REAL, `heightMm` REAL, `loadedMm` REAL, `afterMm` REAL, `softness` INTEGER, `visual` TEXT NOT NULL, FOREIGN KEY(`experimentId`) REFERENCES `experiments`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_staling_checks_experimentId_hourMark` ON `staling_checks` (`experimentId`, `hourMark`)",
+            "CREATE TABLE IF NOT EXISTS `prices` (`key` TEXT NOT NULL, `label` TEXT NOT NULL, `price` REAL, `unit` TEXT NOT NULL, `unitGrams` REAL, `source` TEXT NOT NULL, `checkedAt` INTEGER, `note` TEXT NOT NULL, PRIMARY KEY(`key`))"
+        )
+
+        /** Yalnizca testler icin: tekil ornegi kapatip sifirlar. */
+        fun resetForTests() {
+            synchronized(this) {
+                inst?.close()
+                inst = null
+            }
+        }
+
         fun get(ctx: Context): AppDb {
             val cur = inst
             if (cur != null) return cur
@@ -288,7 +437,9 @@ abstract class AppDb : RoomDatabase() {
                 val again = inst
                 if (again != null) again
                 else {
-                    val created = Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "briochelab.db").build()
+                    val created = Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "briochelab.db")
+                        .addMigrations(MIGRATION_1_2)
+                        .build()
                     inst = created
                     created
                 }

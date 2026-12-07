@@ -52,6 +52,14 @@ sealed class Screen {
     data class Compare(val ids: List<Long> = emptyList()) : Screen()
     object Info : Screen()
     object Settings : Screen()
+    object LabHome : Screen()
+    data class LabRecipe(val versionId: Long) : Screen()
+    data class Production(val runId: Long) : Screen()
+    object Shopping : Screen()
+    data class Staling(val expId: Long) : Screen()
+    object LabCompare : Screen()
+    object Calculators : Screen()
+    object Prices : Screen()
 }
 
 class Nav {
@@ -90,6 +98,14 @@ private fun titleOf(s: Screen): String = when (s) {
     is Screen.Compare -> "Karşılaştırma"
     is Screen.Info -> "Bilgi Merkezi"
     is Screen.Settings -> "Yedekleme ve Ayarlar"
+    is Screen.LabHome -> "Ar-Ge Laboratuvarı"
+    is Screen.LabRecipe -> "Ar-Ge Reçetesi"
+    is Screen.Production -> "Üretim – adım adım"
+    is Screen.Shopping -> "Alışveriş Listesi"
+    is Screen.Staling -> "0 / 24 / 48 Saat Testi"
+    is Screen.LabCompare -> "Ar-Ge Karşılaştırma"
+    is Screen.Calculators -> "Hesaplayıcılar"
+    is Screen.Prices -> "Fiyat Listesi"
 }
 
 @Composable
@@ -131,6 +147,14 @@ fun AppRoot(repo: Repo) {
                         is Screen.Compare -> CompareScreen(screen.ids)
                         is Screen.Info -> InfoScreen()
                         is Screen.Settings -> SettingsScreen()
+                        is Screen.LabHome -> LabHomeScreen()
+                        is Screen.LabRecipe -> LabRecipeScreen(screen.versionId)
+                        is Screen.Production -> ProductionScreen(screen.runId)
+                        is Screen.Shopping -> ShoppingScreen()
+                        is Screen.Staling -> StalingScreen(screen.expId)
+                        is Screen.LabCompare -> LabCompareScreen()
+                        is Screen.Calculators -> CalculatorsScreen()
+                        is Screen.Prices -> PricesScreen()
                     }
                 }
             }

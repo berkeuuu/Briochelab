@@ -55,7 +55,9 @@ data class CIng(
     val waterPercent: Double? = null,
     val price: Double? = null,
     val priceUnit: String = "KG",
-    val unitGrams: Double? = null
+    val unitGrams: Double? = null,
+    /** false: cila / pisirme sonrasi surme gibi hamur formulu disindaki satir (maliyete dahil). */
+    val inFormula: Boolean = true
 )
 
 data class WaterEstimate(
@@ -99,13 +101,14 @@ object Calc {
 
     fun flourTotal(ings: List<CIng>): Double {
         var s = BigDecimal.ZERO
-        for (i in ings) if (i.category == Cat.FLOUR && valid(i.grams)) s = s.add(bd(i.grams))
+        for (i in ings) if (i.inFormula && i.category == Cat.FLOUR && valid(i.grams)) s = s.add(bd(i.grams))
         return s.toDouble()
     }
 
+    /** Hamur formulundeki malzemelerin toplami (cila gibi formul disi satirlar haric). */
     fun totalWeight(ings: List<CIng>): Double {
         var s = BigDecimal.ZERO
-        for (i in ings) if (valid(i.grams)) s = s.add(bd(i.grams))
+        for (i in ings) if (i.inFormula && valid(i.grams)) s = s.add(bd(i.grams))
         return s.toDouble()
     }
 
@@ -120,7 +123,7 @@ object Calc {
         val flour = flourTotal(ings)
         if (flour <= 0.0) return null
         var s = BigDecimal.ZERO
-        for (i in ings) if (i.category == Cat.WATER && valid(i.grams)) s = s.add(bd(i.grams))
+        for (i in ings) if (i.inFormula && i.category == Cat.WATER && valid(i.grams)) s = s.add(bd(i.grams))
         return s.multiply(BigDecimal(100)).divide(bd(flour), MC).toDouble()
     }
 
@@ -130,7 +133,7 @@ object Calc {
         var sum = BigDecimal.ZERO
         val missing = ArrayList<String>()
         for (i in ings) {
-            if (!valid(i.grams) || i.grams <= 0.0) continue
+            if (!i.inFormula || !valid(i.grams) || i.grams <= 0.0) continue
             val p = i.waterPercent ?: defaults[i.category]
             if (p == null || p.isNaN() || p < 0.0 || p > 100.0) {
                 missing.add(i.name)

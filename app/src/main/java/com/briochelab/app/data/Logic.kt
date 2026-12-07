@@ -27,7 +27,16 @@ data class Change(val label: String, val before: String, val after: String)
 
 object Logic {
     fun toCIng(i: Ingredient): CIng =
-        CIng(i.name, i.category, i.grams, i.waterPercent, i.price, i.priceUnit, i.unitGrams)
+        CIng(i.name, i.category, i.grams, i.waterPercent, i.price, i.priceUnit, i.unitGrams, i.inFormula)
+
+    /** Satirda fiyat yoksa ortak fiyat listesindeki (priceKey) fiyati kullanir. */
+    fun toCIng(i: Ingredient, prices: Map<String, PriceEntry>): CIng {
+        val base = toCIng(i)
+        if (i.price != null) return base
+        val p = prices[i.priceKey] ?: return base
+        if (p.price == null) return base
+        return base.copy(price = p.price, priceUnit = p.unit, unitGrams = p.unitGrams)
+    }
 
     fun waterDefaults(props: List<IngredientProperty>): Map<String, Double?> {
         val m = LinkedHashMap<String, Double?>(com.briochelab.app.calc.Cat.defaultWater)
@@ -69,11 +78,13 @@ object Logic {
         // Malzeme yuzdeleri (kategori bazinda toplam)
         val pf = Calc.flourTotal(prev.ingredients.map { Logic.toCIng(it) })
         val cf = Calc.flourTotal(cur.ingredients.map { Logic.toCIng(it) })
+        val prevF = prev.ingredients.filter { it.inFormula }
+        val curF = cur.ingredients.filter { it.inFormula }
         if (prev.ingredients.isNotEmpty() && cur.ingredients.isNotEmpty() && pf > 0.0 && cf > 0.0) {
             for (cat in com.briochelab.app.calc.Cat.all) {
                 if (cat == com.briochelab.app.calc.Cat.FLOUR) continue
-                val a = prev.ingredients.filter { it.category == cat }.sumOf { it.grams }
-                val b = cur.ingredients.filter { it.category == cat }.sumOf { it.grams }
+                val a = prevF.filter { it.category == cat }.sumOf { it.grams }
+                val b = curF.filter { it.category == cat }.sumOf { it.grams }
                 val pa = Calc.bakerPercent(a, pf)
                 val pb = Calc.bakerPercent(b, cf)
                 if (pa != null && pb != null && Math.abs(pa - pb) > 0.05) {

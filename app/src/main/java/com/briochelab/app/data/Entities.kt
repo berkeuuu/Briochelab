@@ -13,7 +13,9 @@ data class Recipe(
     val description: String = "",
     val goal: String = "",
     val notes: String = "",
-    val createdAt: Long
+    val createdAt: Long,
+    /** Deneme kodu oneki (ornegin "AK" -> AK-001). Bos ise BL-YIL-NNN kullanilir. */
+    val trialPrefix: String = ""
 )
 
 @Entity(
@@ -57,7 +59,13 @@ data class Ingredient(
     val price: Double? = null,
     val priceUnit: String = "KG",
     val unitGrams: Double? = null,
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    /** Hamurdaki bolumu: "Tangzhong", "Poolish", "Ana hamur", "Yüzey" vb. Bos = belirtilmemis. */
+    val component: String = "",
+    /** false ise malzeme hamur formulune dahil degildir (cila, pisirme sonrasi surme). Maliyete dahildir. */
+    val inFormula: Boolean = true,
+    /** Ortak fiyat listesindeki anahtar. Satirda fiyat yoksa buradan alinir. */
+    val priceKey: String = ""
 )
 
 /** Kategori bazli, kullanici tarafindan duzenlenebilir su orani tablosu. */
@@ -103,7 +111,9 @@ data class Experiment(
     val status: String = "ACTIVE",
     val createdAt: Long,
     val completedAt: Long? = null,
-    val tags: String = ""
+    val tags: String = "",
+    /** Deneme olusturuldugu andaki recete ve gramajlarin degismez kopyasi (JSON). */
+    val recipeSnapshot: String = ""
 )
 
 @Entity(
@@ -203,7 +213,13 @@ data class SensoryEvaluation(
     val freeText: String = "",
     val failures: String = "",
     val nextSuggestion: String = "",
-    val updatedAt: Long
+    val updatedAt: Long,
+    val elasticity: Int? = null,
+    val butterTaste: Int? = null,
+    val sweetness: Int? = null,
+    val innerTexture: Int? = null,
+    /** Bir sonraki denemede degistirilecek parametre. */
+    val nextParam: String = ""
 )
 
 @Entity(
@@ -229,4 +245,134 @@ data class BackupMetadata(
     val appVersion: String,
     val schemaVersion: Int,
     val itemCount: Int
+)
+
+/** Ar-Ge recete surumunun aciklayici bilgileri (amac, doku hedefi, teknikler, riskler). */
+@Entity(
+    tableName = "recipe_profiles",
+    foreignKeys = [ForeignKey(entity = RecipeVersion::class, parentColumns = ["id"], childColumns = ["versionId"], onDelete = ForeignKey.CASCADE)]
+)
+data class RecipeProfile(
+    @PrimaryKey val versionId: Long,
+    val purpose: String = "",
+    val targetTexture: String = "",
+    val techniques: String = "",
+    val advantages: String = "",
+    val risks: String = "",
+    val evidence: String = "",
+    val experimental: Boolean = true
+)
+
+/**
+ * Uretim protokolunun bir alt adimi. Metinlerdeki {g:Malzeme adi} yer tutuculari, gosterimde
+ * surumun guncel gramajlariyla doldurulur; boylece adimlar ve malzeme listesi hep ayni sayilari gosterir.
+ */
+@Entity(
+    tableName = "protocol_steps",
+    foreignKeys = [ForeignKey(entity = RecipeVersion::class, parentColumns = ["id"], childColumns = ["versionId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("versionId")]
+)
+data class ProtocolStep(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val versionId: Long,
+    val stage: Int,
+    val stageTitle: String,
+    val sortOrder: Int,
+    val title: String,
+    val body: String = "",
+    val params: String = "",
+    val checkText: String = "",
+    val warning: String = "",
+    val expected: String = "",
+    /** Zamanlayici alt ve ust siniri (dakika). Ikisi de null ise zamanlayici yok. */
+    val timerMin: Int? = null,
+    val timerMax: Int? = null,
+    val timerLabel: String = "",
+    /** Bu adimda hizli girilecek olcum alanlari (Fields anahtarlari, virgulle). */
+    val measureKeys: String = "",
+    /** Zamanlayici bitince gecen surenin yazilacagi olcum alani (ayni anahtarli adimlarin sureleri toplanir). */
+    val durationKey: String = "",
+    /** -1 = onceki gun, 0 = uretim gunu. */
+    val dayOffset: Int = 0,
+    /** true ise baska bir adimla ayni anda yurur (toplam sureye eklenmez). */
+    val parallel: Boolean = false,
+    val optional: Boolean = false
+)
+
+/** Mutfakta yurutulen bir uretim oturumu. Ilerleme veritabaninda tutulur; ekrandan cikinca kaybolmaz. */
+@Entity(tableName = "production_runs", indices = [Index("versionId")])
+data class ProductionRun(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val versionId: Long,
+    val experimentId: Long? = null,
+    val startedAt: Long,
+    val finishedAt: Long? = null,
+    /** ACTIVE, DONE, CANCELLED */
+    val status: String = "ACTIVE",
+    val currentStage: Int = 1
+)
+
+/** Oturumdaki isaretler: "step:<id>" tamamlanan adim, "ing:<id>" tartilan malzeme. */
+@Entity(
+    tableName = "run_items",
+    primaryKeys = ["runId", "itemKey"],
+    foreignKeys = [ForeignKey(entity = ProductionRun::class, parentColumns = ["id"], childColumns = ["runId"], onDelete = ForeignKey.CASCADE)]
+)
+data class RunItem(
+    val runId: Long,
+    val itemKey: String,
+    val done: Boolean,
+    val at: Long
+)
+
+/** Calisan veya biten zamanlayici. Kalan sure duvar saatinden hesaplanir; uygulama kapansa da dogru kalir. */
+@Entity(
+    tableName = "run_timers",
+    foreignKeys = [ForeignKey(entity = ProductionRun::class, parentColumns = ["id"], childColumns = ["runId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("runId")]
+)
+data class RunTimer(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val runId: Long,
+    val stepId: Long,
+    val startedAt: Long,
+    val endsAt: Long,
+    val maxEndsAt: Long,
+    val stoppedAt: Long? = null,
+    val label: String = ""
+)
+
+/** 0 / 24 / 48 saat bayatlama olcumu (ayni partiden ayrilan ekmekler). */
+@Entity(
+    tableName = "staling_checks",
+    foreignKeys = [ForeignKey(entity = Experiment::class, parentColumns = ["id"], childColumns = ["experimentId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["experimentId", "hourMark"], unique = true)]
+)
+data class StalingCheck(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val experimentId: Long,
+    val hourMark: Int,
+    val measuredAt: Long,
+    val storage: String = "",
+    val ambientC: Double? = null,
+    val weightG: Double? = null,
+    val heightMm: Double? = null,
+    val loadedMm: Double? = null,
+    val afterMm: Double? = null,
+    val softness: Int? = null,
+    val visual: String = ""
+)
+
+/** Ortak, elle guncellenen fiyat listesi. Kaynak ve kontrol tarihi her fiyatla birlikte tutulur. */
+@Entity(tableName = "prices")
+data class PriceEntry(
+    @PrimaryKey val key: String,
+    val label: String,
+    /** KG biriminde TL/kg, ADET biriminde TL/adet. */
+    val price: Double? = null,
+    val unit: String = "KG",
+    val unitGrams: Double? = null,
+    val source: String = "",
+    val checkedAt: Long? = null,
+    val note: String = ""
 )
