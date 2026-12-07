@@ -118,7 +118,7 @@ class EndToEndProductionTest {
         rule.waitUntil(timeout) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun waitDb(timeout: Long = 20_000, cond: () -> Boolean) {
+    private fun waitDb(timeout: Long = 20_000, cond: suspend () -> Boolean) {
         rule.waitUntil(timeout) { runBlocking { cond() } }
     }
 

@@ -126,17 +126,18 @@ class LabRecipeTest {
                 continue
             }
             val max = s.tMax!!
-            assertTrue(s.tMin > 0 && s.tMin <= max)
+            val tMin: Int = s.tMin!!
+            assertTrue(tMin > 0 && tMin <= max)
             // Parametre satirinda bir sure yaziyorsa ilk sure zamanlayiciyla ayni olmali
             val m = dkRange.find(s.params)
             if (m != null) {
-                assertEquals(r.prefix + " " + s.title, s.tMin, m.groupValues[1].toInt())
+                assertEquals(r.prefix + " " + s.title, tMin, m.groupValues[1].toInt())
                 assertEquals(r.prefix + " " + s.title, max, m.groupValues[2].toInt())
             }
             // Govde metnindeki her dakika degeri zamanlayici araliginda olmali
             for (x in dkOne.findAll(s.body)) {
                 val v = x.groupValues[1].toInt()
-                assertTrue(r.prefix + " " + s.title + ": " + v, v in s.tMin..max)
+                assertTrue(r.prefix + " " + s.title + ": " + v, v in tMin..max)
             }
         }
     }
