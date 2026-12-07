@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
@@ -137,6 +138,12 @@ class EndToEndProductionTest {
         rule.waitForIdle()
     }
 
+    /** Yatay kaydirmali satirdaki puan cipleri: dikey olarak ekran disinda kalabilir, tiklama anlamsal eylemle yapilir. */
+    private fun clickChip(tag: String) {
+        node(tag).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
     private fun shot(name: String) {
         rule.waitForIdle()
         try {
@@ -222,7 +229,7 @@ class EndToEndProductionTest {
             "softness" to 8, "elasticity" to 7, "innerTexture" to 8, "crumb" to 7, "aroma" to 8, "butterTaste" to 9,
             "sweetness" to 6, "color" to 7, "slicing" to 6, "sauce" to 5
         )
-        for ((k, v) in scores) clickTag("score_" + k + "_" + v)
+        for ((k, v) in scores) clickChip("score_" + k + "_" + v)
         waitDb { dao.dumpEvaluations().firstOrNull { it.experimentId == expId }?.butterTaste == 9 }
         shot("05_degerlendirme")
 
@@ -237,9 +244,9 @@ class EndToEndProductionTest {
             rule.waitForIdle()
         }
         fill("st_amb_0", "21"); fill("st_w_0", "80,5"); fill("st_h_0", "44"); fill("st_l_0", "30"); fill("st_f_0", "42")
-        clickTag("st_soft_0_9")
+        clickChip("st_soft_0_9")
         fill("st_amb_24", "21"); fill("st_w_24", "79,6"); fill("st_h_24", "43"); fill("st_l_24", "31"); fill("st_f_24", "40")
-        clickTag("st_soft_24_7")
+        clickChip("st_soft_24_7")
         shot("06a_0_24_48_giris")
         rule.waitForIdle()
         log.append("0/24/48 kayıtları: ").append(runBlocking { dao.dumpStaling() }).append('\n')

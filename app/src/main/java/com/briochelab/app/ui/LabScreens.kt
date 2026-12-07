@@ -470,9 +470,12 @@ fun StalingScreen(expId: Long) {
     val byHour = remember(expId) { mutableStateOf(list.associateBy { it.hourMark }) }
     val local = byHour.value
 
-    fun upd(c: StalingCheck) {
-        byHour.value = local + (c.hourMark to c)
-        saver.save { dao.upsertStaling(c) }
+    /** Guncel durumu cagri aninda okur; ardisik hizli degisiklikler birbirini ezmez. */
+    fun upd(h: Int, f: (StalingCheck) -> StalingCheck) {
+        val base = byHour.value[h] ?: StalingCheck(experimentId = expId, hourMark = h, measuredAt = AppClock.now())
+        val n = f(base).let { if (it.storage.isBlank()) it.copy(storage = storageOptions[0]) else it }
+        byHour.value = byHour.value + (h to n)
+        saver.save { dao.upsertStaling(n) }
     }
 
     Page {
@@ -484,17 +487,17 @@ fun StalingScreen(expId: Long) {
             CardBox(modifier = Modifier.testTag("staling_$h")) {
                 Text("$h. saat", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Brown)
                 DropdownField("Saklama yöntemi", storageOptions, storageOptions.indexOf(c.storage).let { if (it < 0) 0 else it }, { i ->
-                    upd(c.copy(storage = storageOptions[i], measuredAt = AppClock.now()))
+                    upd(h) { x -> x.copy(storage = storageOptions[i], measuredAt = AppClock.now()) }
                 })
-                NumberEdit("Ortam sıcaklığı", c.ambientC, { upd(c.copy(ambientC = it, storage = c.storage.ifBlank { storageOptions[0] })) }, suffix = "°C", stateKey = "a$h", modifier = Modifier.testTag("st_amb_$h"))
-                NumberEdit("Ekmek ağırlığı", c.weightG, { upd(c.copy(weightG = it, storage = c.storage.ifBlank { storageOptions[0] })) }, suffix = "g", stateKey = "w$h", modifier = Modifier.testTag("st_w_$h"))
+                NumberEdit("Ortam sıcaklığı", c.ambientC, { upd(h) { x -> x.copy(ambientC = it) } }, suffix = "°C", stateKey = "a$h", modifier = Modifier.testTag("st_amb_$h"))
+                NumberEdit("Ekmek ağırlığı", c.weightG, { upd(h) { x -> x.copy(weightG = it) } }, suffix = "g", stateKey = "w$h", modifier = Modifier.testTag("st_w_$h"))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Column(Modifier.weight(1f)) { NumberEdit("Yükseklik", c.heightMm, { upd(c.copy(heightMm = it, storage = c.storage.ifBlank { storageOptions[0] })) }, suffix = "mm", stateKey = "h$h", modifier = Modifier.testTag("st_h_$h")) }
-                    Column(Modifier.weight(1f)) { NumberEdit("Yük altında", c.loadedMm, { upd(c.copy(loadedMm = it, storage = c.storage.ifBlank { storageOptions[0] })) }, suffix = "mm", stateKey = "l$h", modifier = Modifier.testTag("st_l_$h")) }
-                    Column(Modifier.weight(1f)) { NumberEdit("60 sn sonra", c.afterMm, { upd(c.copy(afterMm = it, storage = c.storage.ifBlank { storageOptions[0] })) }, suffix = "mm", stateKey = "f$h", modifier = Modifier.testTag("st_f_$h")) }
+                    Column(Modifier.weight(1f)) { NumberEdit("Yükseklik", c.heightMm, { upd(h) { x -> x.copy(heightMm = it) } }, suffix = "mm", stateKey = "h$h", modifier = Modifier.testTag("st_h_$h")) }
+                    Column(Modifier.weight(1f)) { NumberEdit("Yük altında", c.loadedMm, { upd(h) { x -> x.copy(loadedMm = it) } }, suffix = "mm", stateKey = "l$h", modifier = Modifier.testTag("st_l_$h")) }
+                    Column(Modifier.weight(1f)) { NumberEdit("60 sn sonra", c.afterMm, { upd(h) { x -> x.copy(afterMm = it) } }, suffix = "mm", stateKey = "f$h", modifier = Modifier.testTag("st_f_$h")) }
                 }
-                ScoreRow("Yumuşaklık (1–10)", c.softness, { upd(c.copy(softness = it, storage = c.storage.ifBlank { storageOptions[0] })) }, tagKey = "st_soft_$h")
-                TextEdit("Görsel/doku notu", c.visual, { upd(c.copy(visual = it, storage = c.storage.ifBlank { storageOptions[0] })) }, stateKey = "v$h")
+                ScoreRow("Yumuşaklık (1–10)", c.softness, { upd(h) { x -> x.copy(softness = it) } }, tagKey = "st_soft_$h")
+                TextEdit("Görsel/doku notu", c.visual, { upd(h) { x -> x.copy(visual = it) } }, stateKey = "v$h")
                 val res = LabCalc.staling(base?.weightG, c.weightG, c.heightMm, c.loadedMm, c.afterMm)
                 CalcRow("Sıkışma / geri dönüş", Fmt.pct(res.deformPct, 1) + " / " + Fmt.pct(res.recoveryPct, 1), "Geri dönüş ≥%85 hedef; <%70 hamurumsu iç belirtisi.")
                 if (h > 0) {
