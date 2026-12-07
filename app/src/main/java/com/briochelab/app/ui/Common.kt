@@ -377,7 +377,7 @@ fun Collapsible(title: String, subtitle: String? = null, initiallyOpen: Boolean 
 fun Pill(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(3.dp).clip(RoundedCornerShape(10.dp)).background(CalcTint).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(label, fontSize = 11.sp, color = Color(0xFF555555), maxLines = 1)
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CalcInk, maxLines = 1)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CalcInk, maxLines = 2)
     }
 }
 

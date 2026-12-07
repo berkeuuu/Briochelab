@@ -334,7 +334,14 @@ class EndToEndProductionTest {
         val card = "step_" + s.id
         waitTag(card)
         // Kart kapaliysa ac (siradaki adim kendiliginden acik gelir)
-        if (rule.onAllNodesWithTag("step_complete_" + s.id).fetchSemanticsNodes().isEmpty()) {
+        // Onceki adimin tamamlanmasi veritabanindan gelince siradaki kart kendiliginden acilir; bunu bekle
+        val autoOpened = try {
+            rule.waitUntil(4_000) { rule.onAllNodesWithTag("step_complete_" + s.id).fetchSemanticsNodes().isNotEmpty() }
+            true
+        } catch (e: Throwable) {
+            false
+        }
+        if (!autoOpened) {
             log.append("  kart açıldı: ").append(s.title).append('\n')
             clickTag("step_head_" + s.id)
         }
