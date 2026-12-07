@@ -89,7 +89,8 @@ fun rememberTicker(active: Boolean): Long {
         if (active) h.postDelayed(r, 1000L)
         onDispose { h.removeCallbacks(r) }
     }
-    return if (active) now else AppClock.now()
+    // Yeniden cizimde de guncel saat kullanilir (tik gecikse bile geri kalmaz).
+    return maxOf(now, AppClock.now())
 }
 
 @Composable
