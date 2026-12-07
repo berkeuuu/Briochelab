@@ -22,6 +22,7 @@ import com.briochelab.app.data.Logic
 import com.briochelab.app.data.Util
 import com.briochelab.app.data.score
 
+/** Denemelerden cikan istatistikler (Denemeler > Istatistikler). */
 @Composable
 fun HomeScreen() {
     val repo = LocalRepo.current
@@ -95,24 +96,7 @@ fun HomeScreen() {
         }
     }
 
-    val runs by rememberFlow(emptyList<com.briochelab.app.data.ProductionRun>()) { dao.activeRuns() }
     Page {
-        ClickableCard(onClick = { nav.push(Screen.LabHome) }, tint = BrownLight, modifier = androidx.compose.ui.Modifier.testTag("open_lab")) {
-            Text("Ar-Ge Laboratuvarı", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Brown)
-            Text("Akali · Zula · BriocheLab Signature deneysel reçeteleri, adım adım üretim, alışveriş listesi, 0/24/48 saat testi", fontSize = 13.sp)
-            if (runs.isNotEmpty()) Text("Devam eden üretim: " + runs.size, fontWeight = FontWeight.Bold, color = CalcInk)
-        }
-        if (exps.isEmpty() && recipes.isEmpty()) {
-            CardBox(tint = BrownLight) {
-                Text("Hoş geldin!", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Brown)
-                BodyText("Burası brioche deney defterin. Önce bir reçete oluştur, sonra o reçeteyle yeni bir deneme başlat. Her denemede neyi değiştirdiğini, ne ölçtüğünü ve sonucu kaydedersin; uygulama önceki denemelerle karşılaştırmana yardım eder.")
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { nav.push(Screen.Recipes) }, modifier = Modifier.weight(1f)) { Text("İlk reçeteyi oluştur") }
-                    OutlinedButton(onClick = { nav.push(Screen.NewExperiment()) }, modifier = Modifier.weight(1f)) { Text("Reçetesiz deney") }
-                }
-            }
-        }
-
         SectionTitle("Genel Bakış")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) { StatCard("Toplam deney", total.toString()) }
@@ -194,22 +178,6 @@ fun HomeScreen() {
             }
         }
 
-        SectionTitle("Bölümler")
-        val tiles = listOf(
-            Triple<String, String, () -> Unit>("Yeni Deneme", "Yeni deney kaydı başlat", { nav.push(Screen.NewExperiment()) }),
-            Triple<String, String, () -> Unit>("Reçetelerim", "Reçeteler, sürümler, hesaplar", { nav.push(Screen.Recipes) }),
-            Triple<String, String, () -> Unit>("Deney Geçmişi", "Tüm denemeler, arama, filtre", { nav.push(Screen.History) }),
-            Triple<String, String, () -> Unit>("Karşılaştırma", "İki veya daha fazla deneyi yan yana gör", { nav.push(Screen.Compare()) }),
-            Triple<String, String, () -> Unit>("Deney Kontrol Listesi", "Aşama aşama işaretle", { nav.push(Screen.ChecklistPicker) }),
-            Triple<String, String, () -> Unit>("Bilgi Merkezi", "Kısa teknik açıklamalar", { nav.push(Screen.Info) }),
-            Triple<String, String, () -> Unit>("Yedekleme ve Ayarlar", "JSON/CSV yedek, geri yükleme", { nav.push(Screen.Settings) })
-        )
-        for (t in tiles) {
-            ClickableCard(onClick = t.third) {
-                Text(t.first, fontWeight = FontWeight.Bold, color = Brown)
-                Text(t.second, fontSize = 12.sp)
-            }
-        }
         Hint("Kayıtlar yalnızca bu telefonda saklanır. Uygulama silinirse veya telefon bozulursa kaybolabilir; \"Yedekleme ve Ayarlar\"dan düzenli yedek alın.")
     }
 }

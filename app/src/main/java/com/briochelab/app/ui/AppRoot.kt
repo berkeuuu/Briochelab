@@ -12,6 +12,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -23,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
 import com.briochelab.app.data.ExperimentVariable
 import com.briochelab.app.data.Repo
 
@@ -41,7 +45,10 @@ data class ExpDraft(
 )
 
 sealed class Screen {
+    /** Eski ana ekran (istatistikler); artik Denemeler sekmesinde. Geriye donuk uyumluluk icin duruyor. */
     object Home : Screen()
+    object ProductionHub : Screen()
+    object Tools : Screen()
     object Recipes : Screen()
     data class RecipeDetail(val recipeId: Long) : Screen()
     data class VersionEdit(val versionId: Long) : Screen()
@@ -62,8 +69,16 @@ sealed class Screen {
     object Prices : Screen()
 }
 
+/** Alt sekmeler: her biri kendi kok ekranidir. */
+val tabRoots: List<Pair<Screen, String>> = listOf(
+    Screen.Recipes to "Reçeteler",
+    Screen.ProductionHub to "Üretim",
+    Screen.History to "Denemeler",
+    Screen.Tools to "Araçlar"
+)
+
 class Nav {
-    val stack = mutableStateListOf<Screen>(Screen.Home)
+    val stack = mutableStateListOf<Screen>(Screen.Recipes)
     val current: Screen get() = stack.last()
     fun push(s: Screen) {
         stack.add(s)
@@ -81,31 +96,46 @@ class Nav {
     fun home() {
         while (stack.size > 1) stack.removeAt(stack.size - 1)
     }
+
+    /** Bir sekmeye gecer: yigin o sekmenin kok ekranina indirilir. */
+    fun tab(root: Screen) {
+        stack.clear()
+        stack.add(root)
+    }
 }
 
 val LocalRepo = staticCompositionLocalOf<Repo> { error("Repo yok") }
 val LocalNav = staticCompositionLocalOf<Nav> { error("Nav yok") }
 
 private fun titleOf(s: Screen): String = when (s) {
-    is Screen.Home -> "BriocheLab"
-    is Screen.Recipes -> "Reçetelerim"
-    is Screen.RecipeDetail -> "Reçete"
-    is Screen.VersionEdit -> "Reçete sürümü"
-    is Screen.NewExperiment -> "Yeni Deneme"
-    is Screen.History -> "Deney Geçmişi"
-    is Screen.ExperimentDetail -> "Deney"
-    is Screen.ChecklistPicker -> "Deney Kontrol Listesi"
-    is Screen.Compare -> "Karşılaştırma"
+    is Screen.Home -> "İstatistikler"
+    is Screen.ProductionHub -> "Üretim"
+    is Screen.Tools -> "Araçlar"
+    is Screen.Recipes -> "Reçeteler"
+    is Screen.RecipeDetail -> "Reçete bilgisi ve sürümler"
+    is Screen.VersionEdit -> "Malzemeleri düzenle"
+    is Screen.NewExperiment -> "Yeni deneme"
+    is Screen.History -> "Denemeler"
+    is Screen.ExperimentDetail -> "Deneme"
+    is Screen.ChecklistPicker -> "Kontrol listeleri"
+    is Screen.Compare -> "Yan yana karşılaştırma"
     is Screen.Info -> "Bilgi Merkezi"
     is Screen.Settings -> "Yedekleme ve Ayarlar"
-    is Screen.LabHome -> "Ar-Ge Laboratuvarı"
-    is Screen.LabRecipe -> "Ar-Ge Reçetesi"
+    is Screen.LabHome -> "Reçeteler"
+    is Screen.LabRecipe -> "Reçete"
     is Screen.Production -> "Üretim – adım adım"
     is Screen.Shopping -> "Alışveriş Listesi"
     is Screen.Staling -> "0 / 24 / 48 Saat Testi"
-    is Screen.LabCompare -> "Ar-Ge Karşılaştırma"
+    is Screen.LabCompare -> "Karşılaştırma"
     is Screen.Calculators -> "Hesaplayıcılar"
     is Screen.Prices -> "Fiyat Listesi"
+}
+
+private fun tabIcon(s: Screen): String = when (s) {
+    is Screen.Recipes -> "📖"
+    is Screen.ProductionHub -> "⏱"
+    is Screen.History -> "📋"
+    else -> "🧰"
 }
 
 @Composable
@@ -132,11 +162,28 @@ fun AppRoot(repo: Repo) {
                         )
                     )
                 },
+                bottomBar = {
+                    if (nav.stack.size == 1) {
+                        NavigationBar(containerColor = Color.White) {
+                            for ((root, label) in tabRoots) {
+                                NavigationBarItem(
+                                    selected = screen == root,
+                                    onClick = { nav.tab(root) },
+                                    icon = { Text(tabIcon(root), fontSize = 20.sp) },
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("tab_" + label)
+                                )
+                            }
+                        }
+                    }
+                },
                 containerColor = MaterialTheme.colorScheme.background
             ) { pad ->
                 Box(Modifier.padding(pad).fillMaxSize()) {
                     when (screen) {
                         is Screen.Home -> HomeScreen()
+                        is Screen.ProductionHub -> ProductionHubScreen()
+                        is Screen.Tools -> ToolsScreen()
                         is Screen.Recipes -> RecipesScreen()
                         is Screen.RecipeDetail -> RecipeDetailScreen(screen.recipeId)
                         is Screen.VersionEdit -> VersionEditScreen(screen.versionId)
@@ -147,7 +194,7 @@ fun AppRoot(repo: Repo) {
                         is Screen.Compare -> CompareScreen(screen.ids)
                         is Screen.Info -> InfoScreen()
                         is Screen.Settings -> SettingsScreen()
-                        is Screen.LabHome -> LabHomeScreen()
+                        is Screen.LabHome -> RecipesScreen()
                         is Screen.LabRecipe -> LabRecipeScreen(screen.versionId)
                         is Screen.Production -> ProductionScreen(screen.runId)
                         is Screen.Shopping -> ShoppingScreen()

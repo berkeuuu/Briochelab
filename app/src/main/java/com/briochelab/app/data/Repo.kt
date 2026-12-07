@@ -60,8 +60,62 @@ class Repo(private val ctx: Context, val db: AppDb) {
         val prefs = ctx.getSharedPreferences("briochelab", Context.MODE_PRIVATE)
         if (!prefs.getBoolean(Seeds.PREF_KEY, false)) {
             installMissingSeeds()
-            prefs.edit().putBoolean(Seeds.PREF_KEY, true).apply()
+            prefs.edit().putBoolean(Seeds.PREF_KEY, true).putBoolean(Seeds.PREF_KEY_V2, true).apply()
+        } else if (!prefs.getBoolean(Seeds.PREF_KEY_V2, false)) {
+            upgradeSeedsToV2()
+            prefs.edit().putBoolean(Seeds.PREF_KEY_V2, true).apply()
         }
+    }
+
+    /**
+     * Onceki surumden gelen kurulumlar icin: her Ar-Ge recetesine sadelestirilmis protokolle YENI bir surum ekler.
+     * Eski surumler, adimlari, devam eden uretimler ve denemeler aynen kalir. Kullanici reçeteyi sildiyse eklenmez.
+     * Recete adi yalnizca kullanici degistirmediyse yeni ada gecer. Eklenen surum sayisini dondurur.
+     */
+    suspend fun upgradeSeedsToV2(): Int {
+        var n = 0
+        for (sr in Seeds.all) {
+            val r = dao.recipeByCode(sr.code) ?: continue
+            val versions = dao.versionsOfOnce(r.id)
+            if (versions.any { it.note == Seeds.V2_NOTE }) continue
+            val parent = versions.maxByOrNull { it.versionNo }
+            tx {
+                if (r.name == Seeds.oldNames[sr.code]) dao.updateRecipe(r.copy(name = sr.name, description = sr.description))
+                addSeedVersion(sr, r.id, (parent?.versionNo ?: 0) + 1, parent?.id, Seeds.V2_NOTE)
+            }
+            n++
+        }
+        return n
+    }
+
+    private suspend fun addSeedVersion(sr: SeedRecipe, rid: Long, no: Int, parentId: Long?, note: String): Long {
+        val now = AppClock.now()
+        val total = sr.ings.filter { it.inFormula }.sumOf { it.grams }
+        val vid = dao.insertVersion(
+            RecipeVersion(
+                recipeId = rid, versionNo = no, parentVersionId = parentId, createdAt = now, note = note,
+                flourType = sr.flourType, yeastType = "İnstant kuru maya",
+                mixMethod = sr.mixMethod, fermentMethod = sr.fermentMethod, bakeMethod = sr.bakeMethod,
+                expectedDoughG = total, targetPieceG = sr.pieceG, lossPct = null
+            )
+        )
+        sr.ings.forEachIndexed { idx, i ->
+            dao.insertIngredient(
+                Ingredient(versionId = vid, name = i.name, category = i.cat, grams = i.grams, waterPercent = i.water,
+                    sortOrder = idx, component = i.comp, inFormula = i.inFormula, priceKey = i.priceKey)
+            )
+        }
+        dao.upsertProfile(sr.profile.copy(versionId = vid))
+        dao.insertSteps(sr.steps.mapIndexed { idx, st ->
+            ProtocolStep(
+                versionId = vid, stage = st.stage, stageTitle = sr.stages[st.stage] ?: Seeds.stageTitles[st.stage] ?: "", sortOrder = idx,
+                title = st.title, body = st.body, params = st.params, checkText = st.check, warning = st.warning,
+                expected = st.expected, timerMin = st.tMin, timerMax = st.tMax, timerLabel = st.tLabel,
+                measureKeys = st.measure, durationKey = st.durKey, dayOffset = st.day, parallel = st.parallel,
+                optional = st.optional
+            )
+        })
+        return vid
     }
 
     /** Kodu (R-AK, R-ZL, R-MX) veritabaninda olmayan Ar-Ge recetelerini ekler. Eklenen sayisini dondurur. */
@@ -77,38 +131,12 @@ class Repo(private val ctx: Context, val db: AppDb) {
     }
 
     suspend fun installSeed(sr: SeedRecipe): Long = tx {
-        val now = AppClock.now()
         val rid = dao.insertRecipe(
             Recipe(code = sr.code, name = sr.name, description = sr.description, goal = sr.goal,
                 notes = "Deneysel reçete – test edilmedi. Akali ve Zula'nın gerçek reçeteleri kamuya açık değildir.",
-                createdAt = now, trialPrefix = sr.prefix)
+                createdAt = AppClock.now(), trialPrefix = sr.prefix)
         )
-        val total = sr.ings.filter { it.inFormula }.sumOf { it.grams }
-        val vid = dao.insertVersion(
-            RecipeVersion(
-                recipeId = rid, versionNo = 1, createdAt = now,
-                note = "Araştırma raporundan (1000 g un) 500 g una ölçeklenmiş ilk deneysel sürüm.",
-                flourType = sr.flourType, yeastType = "İnstant kuru maya",
-                mixMethod = sr.mixMethod, fermentMethod = sr.fermentMethod, bakeMethod = sr.bakeMethod,
-                expectedDoughG = total, targetPieceG = sr.pieceG, lossPct = null
-            )
-        )
-        sr.ings.forEachIndexed { idx, i ->
-            dao.insertIngredient(
-                Ingredient(versionId = vid, name = i.name, category = i.cat, grams = i.grams, waterPercent = i.water,
-                    sortOrder = idx, component = i.comp, inFormula = i.inFormula, priceKey = i.priceKey)
-            )
-        }
-        dao.upsertProfile(sr.profile.copy(versionId = vid))
-        dao.insertSteps(sr.steps.mapIndexed { idx, st ->
-            ProtocolStep(
-                versionId = vid, stage = st.stage, stageTitle = Seeds.stageTitles[st.stage] ?: "", sortOrder = idx,
-                title = st.title, body = st.body, params = st.params, checkText = st.check, warning = st.warning,
-                expected = st.expected, timerMin = st.tMin, timerMax = st.tMax, timerLabel = st.tLabel,
-                measureKeys = st.measure, durationKey = st.durKey, dayOffset = st.day, parallel = st.parallel,
-                optional = st.optional
-            )
-        })
+        addSeedVersion(sr, rid, 1, null, "Araştırma raporundan (1000 g un) 500 g una ölçeklenmiş deneysel sürüm.")
         rid
     }
 
@@ -498,6 +526,6 @@ class Repo(private val ctx: Context, val db: AppDb) {
     }
 
     companion object {
-        const val APP_VERSION = "1.1.0"
+        const val APP_VERSION = "1.2.0"
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -103,12 +104,19 @@ private fun KeepScreenOn() {
     }
 }
 
-/** Bir adimin uretim tamamlanma durumu. */
-fun stageComplete(stage: Int, steps: List<ProtocolStep>, done: Set<String>, ings: List<Ingredient>): Boolean {
-    val req = steps.filter { it.stage == stage && !it.optional }
-    val stepsOk = req.all { ("step:" + it.id) in done }
-    val ingsOk = stage != 1 || ings.all { ("ing:" + it.id) in done }
-    return stepsOk && ingsOk
+/** Bir asama, istege bagli olmayan tum adimlari isaretlenince tamamdir. Tartim isaretleri yalnizca yardimcidir. */
+fun stageComplete(stage: Int, steps: List<ProtocolStep>, done: Set<String>): Boolean =
+    steps.filter { it.stage == stage && !it.optional }.all { ("step:" + it.id) in done }
+
+/**
+ * Adim kartinda gosterilecek tartim satirlari: {liste:Bilesen} ile istenen bilesenlerin tum malzemeleri ve metinde
+ * {g:Ad} ile gecen malzemeler (tekrarsiz, recete sirasiyla). Eski (v1) "Tüm malzemeleri tart" adimi tum listeyi gosterir.
+ */
+fun stepIngredients(s: ProtocolStep, ings: List<Ingredient>): List<Ingredient> {
+    val comps = LabCalc.listComponents(s.body).toMutableList()
+    if (comps.isEmpty() && s.title == "Tüm malzemeleri tart") comps.add("*")
+    val names = LabCalc.placeholderNames(s.body).toSet()
+    return ings.filter { i -> "*" in comps || i.component.ifBlank { "Hamur" } in comps || i.name in names }
 }
 
 @Composable
@@ -133,6 +141,7 @@ fun ProductionScreen(runId: Long) {
     val recipes by rememberFlow(emptyList<Recipe>()) { dao.recipes() }
     var stage by remember(runId) { mutableStateOf<Int?>(null) }
     var askFinish by remember { mutableStateOf(false) }
+    val expanded = remember(runId) { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     KeepScreenOn()
@@ -167,9 +176,11 @@ fun ProductionScreen(runId: Long) {
         // ------------------------------------------------------------ baslik ve asama seridi
         Column(Modifier.fillMaxWidth().background(BrownLight).padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text((exp?.code ?: "") + " · " + (recipe?.name ?: ""), fontWeight = FontWeight.Bold, color = Brown, fontSize = 15.sp, maxLines = 1, modifier = Modifier.testTag("run_code"))
+            val doneSteps = steps.count { ("step:" + it.id) in done }
+            Text("Tamamlanan adım: " + doneSteps + "/" + steps.size, fontSize = 12.sp, color = Color(0xFF6B4A00))
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp)) {
                 for (s in stages) {
-                    val ok = stageComplete(s, steps, done, ings)
+                    val ok = stageComplete(s, steps, done)
                     val bg = when {
                         s == cur -> Brown
                         ok -> Color(0xFF3B7D3B)
@@ -179,7 +190,7 @@ fun ProductionScreen(runId: Long) {
                         Modifier.padding(end = 4.dp).size(38.dp).clip(RoundedCornerShape(19.dp)).background(bg).clickable { go(s) }.testTag("stagechip_$s"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(if (ok && s != cur) "✓" else s.toString(), color = if (s == cur || ok) Color.White else Brown, fontWeight = FontWeight.Bold)
+                        Text(if (ok && s != cur) "✓" else (stages.indexOf(s) + 1).toString(), color = if (s == cur || ok) Color.White else Brown, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -199,31 +210,23 @@ fun ProductionScreen(runId: Long) {
         // ------------------------------------------------------------ asama icerigi
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState(), enabled = true).padding(12.dp)) {
             val stSteps = steps.filter { it.stage == cur }
-            Text("Aşama $cur – " + (stSteps.firstOrNull()?.stageTitle ?: Seeds.stageTitles[cur] ?: ""), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Brown, modifier = Modifier.testTag("stage_title"))
-            if (stSteps.any { it.dayOffset < 0 }) Text("Önceki gün yapılır", fontSize = 13.sp, color = CalcInk)
-            if (cur == 1) {
-                SectionTitle("Tart ve işaretle")
-                for ((comp, list) in ings.groupBy { it.component.ifBlank { "Hamur" } }) {
-                    Text(comp, fontWeight = FontWeight.Bold, color = Brown, modifier = Modifier.padding(top = 6.dp))
-                    for (i in list) {
-                        val key = "ing:" + i.id
-                        val on = key in done
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(8.dp)).background(if (on) DoneTint else Color.White)
-                                .clickable { toggle(key, !on) }.padding(6.dp).testTag("ing_" + i.id),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(checked = on, onCheckedChange = { toggle(key, it) })
-                            Text(i.name + (if (!i.inFormula) " (formül dışı)" else ""), fontSize = 16.sp, modifier = Modifier.weight(1f))
-                            Text(Fmt.num(i.grams, 2) + " g", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Brown)
-                        }
-                    }
-                }
-            }
+            Text("Aşama " + (stages.indexOf(cur) + 1) + "/" + stages.size + " · " + (stSteps.firstOrNull()?.stageTitle?.ifBlank { null } ?: Seeds.stageTitles[cur] ?: ""), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Brown, modifier = Modifier.testTag("stage_title"))
+            if (stSteps.all { it.dayOffset < 0 }) Text("Üretimden önceki akşam yapılır", fontSize = 13.sp, color = CalcInk)
+            if (stSteps.any { it.timerMin != null }) Hint("Süreler rehberdir; asıl karar her adımdaki 'Kontrol' maddesine göre verilir.")
+            val firstOpen = stSteps.firstOrNull { ("step:" + it.id) !in done && !it.optional } ?: stSteps.firstOrNull { ("step:" + it.id) !in done }
             for (s in stSteps) {
+                val isDone = ("step:" + s.id) in done
+                val hasTimer = running.any { it.stepId == s.id }
+                val open = expanded[s.id] ?: (hasTimer || (!isDone && s.id == firstOpen?.id))
                 StepCard(
                     s, done, grams, split, v.targetPieceG, dough, timers.filter { it.stepId == s.id }, now, msMap, eid,
-                    onDone = { value -> toggle("step:" + s.id, value) },
+                    stepIngredients(s, ings), open,
+                    onToggleOpen = { expanded[s.id] = !open },
+                    onIng = { key, value -> toggle(key, value) },
+                    onDone = { value ->
+                        toggle("step:" + s.id, value)
+                        expanded.remove(s.id)
+                    },
                     onStart = {
                         if (Build.VERSION.SDK_INT >= 33 &&
                             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -252,7 +255,7 @@ fun ProductionScreen(runId: Long) {
                 modifier = Modifier.weight(1f).height(56.dp).testTag("prev_stage")
             ) { Text("◀ Önceki", fontSize = 16.sp) }
             if (idx < stages.size - 1) {
-                val ok = stageComplete(cur, steps, done, ings)
+                val ok = stageComplete(cur, steps, done)
                 Button(
                     onClick = { go(stages[idx + 1]) },
                     colors = if (ok) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(containerColor = Color(0xFF9E8A74)),
@@ -267,7 +270,7 @@ fun ProductionScreen(runId: Long) {
     }
 
     if (askFinish) {
-        val missing = stages.filter { !stageComplete(it, steps, done, ings) }
+        val missing = stages.filter { !stageComplete(it, steps, done) }.map { stages.indexOf(it) + 1 }
         ConfirmDialog(
             title = "Üretim bitirilsin mi?",
             text = (if (missing.isEmpty()) "Tüm aşamalar tamamlandı." else "Tamamlanmamış aşamalar: " + missing.joinToString(", ") + ". Yine de bitirebilirsin.") +
@@ -297,6 +300,10 @@ private fun StepCard(
     now: Long,
     ms: Map<String, ProcessMeasurement>,
     expId: Long?,
+    stepIngs: List<Ingredient>,
+    open: Boolean,
+    onToggleOpen: () -> Unit,
+    onIng: (String, Boolean) -> Unit,
     onDone: (Boolean) -> Unit,
     onStart: () -> Unit,
     onFinish: (RunTimer) -> Unit,
@@ -305,33 +312,51 @@ private fun StepCard(
 ) {
     val isDone = ("step:" + s.id) in done
     fun r(t: String) = LabCalc.render(t, grams, split, pieceG, dough).text
+    val active = timers.firstOrNull { it.stoppedAt == null }
     CardBox(tint = if (isDone) DoneTint else null, modifier = Modifier.testTag("step_" + s.id)) {
+        // Baslik satiri: kutu = tamamlandi, basliga dokunmak = ac/kapat
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = isDone, onCheckedChange = { onDone(it) }, modifier = Modifier.testTag("step_done_" + s.id))
-            Text(s.title + (if (s.optional) " (isteğe bağlı)" else ""), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f).clickable { onToggleOpen() }.padding(vertical = 4.dp).testTag("step_head_" + s.id)) {
+                Text(s.title + (if (s.optional) " (isteğe bağlı)" else ""), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (isDone) Color(0xFF3B6B3B) else Color(0xFF222222))
+                if (!open) {
+                    val sub = buildList {
+                        if (s.timerMin != null) add("⏱ " + LabCalc.minutesText(s.timerMin, s.timerMax))
+                        if (active != null) add("çalışıyor")
+                        if (stepIngs.isNotEmpty()) add(stepIngs.size.toString() + " malzeme")
+                    }
+                    if (sub.isNotEmpty()) Text(sub.joinToString(" · "), fontSize = 12.sp, color = Color(0xFF6B6B6B))
+                }
+            }
+            Text(if (open) "▲" else "▼", color = Brown, modifier = Modifier.clickable { onToggleOpen() }.padding(8.dp))
         }
-        val used = LabCalc.placeholderNames(s.body).distinct()
-        if (used.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFFFFF7EC)).padding(8.dp)) {
-                for (n in used) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(n, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Text(grams[n]?.let { Fmt.num(it, 2) + " g" } ?: "? g", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Brown)
+        if (!open) return@CardBox
+
+        if (stepIngs.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFFFFF7EC)).padding(vertical = 4.dp)) {
+                for (i in stepIngs) {
+                    val key = "ing:" + i.id
+                    val on = key in done
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onIng(key, !on) }.padding(horizontal = 4.dp).testTag("ing_" + i.id),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = on, onCheckedChange = { onIng(key, it) })
+                        Text(i.name, fontSize = 15.sp, modifier = Modifier.weight(1f), color = if (on) Color(0xFF777777) else Color(0xFF222222))
+                        Text(Fmt.num(i.grams, 2) + " g", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Brown, modifier = Modifier.padding(end = 8.dp))
                     }
                 }
             }
         }
         if (s.body.isNotBlank()) Text(r(s.body), fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))
-        if (s.params.isNotBlank()) Text("⚙ " + r(s.params), fontSize = 14.sp, color = CalcInk, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
-        if (s.checkText.isNotBlank()) Text("✔ Kontrol: " + r(s.checkText), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-        if (s.expected.isNotBlank()) Text("Beklenen: " + r(s.expected), fontSize = 13.sp, color = Color(0xFF555555), modifier = Modifier.padding(top = 2.dp))
+        if (s.params.isNotBlank()) Text("Hedef: " + r(s.params), fontSize = 14.sp, color = CalcInk, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+        if (s.checkText.isNotBlank()) Text("Kontrol: " + r(s.checkText), fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+        if (s.expected.isNotBlank()) Text(r(s.expected), fontSize = 13.sp, color = Color(0xFF555555), modifier = Modifier.padding(top = 2.dp))
         if (s.warning.isNotBlank()) Warn("⚠ " + r(s.warning))
 
         if (s.timerMin != null) {
             val range = LabCalc.minutesText(s.timerMin, s.timerMax)
-            Text("Süre aralığı: " + range + (if (s.timerLabel.isNotBlank()) " · " + s.timerLabel else ""), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp).testTag("timer_range_" + s.id))
-            Hint("Süre bir rehberdir; asıl karar yukarıdaki fiziksel kontrole göre verilir.")
-            val active = timers.firstOrNull { it.stoppedAt == null }
+            Text("Süre: " + range + (if (s.timerLabel.isNotBlank()) " · " + s.timerLabel else ""), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp).testTag("timer_range_" + s.id))
             val last = timers.filter { it.stoppedAt != null }.maxByOrNull { it.stoppedAt ?: 0L }
             if (active != null) {
                 val toMin = active.endsAt - now
@@ -352,14 +377,14 @@ private fun StepCard(
                     val min = ((last.stoppedAt ?: last.startedAt) - last.startedAt) / 60000.0
                     Text("Son ölçülen süre: " + Fmt.num(min, 1) + " dk" + (if (s.durationKey.isNotBlank()) " (kaydedildi: " + (Fields.get(s.durationKey)?.label ?: s.durationKey) + ")" else ""), fontSize = 13.sp, color = CalcInk, modifier = Modifier.testTag("timer_last_" + s.id))
                 }
-                Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("timer_start_" + s.id)) {
-                    Text(if (last == null) "Zamanlayıcıyı başlat" else "Zamanlayıcıyı yeniden başlat", fontSize = 16.sp)
+                OutlinedButton(onClick = onStart, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("timer_start_" + s.id)) {
+                    Text(if (last == null) "⏱ Zamanlayıcıyı başlat" else "⏱ Yeniden başlat", fontSize = 16.sp)
                 }
             }
         }
 
         if (s.measureKeys.isNotBlank() && expId != null) {
-            Text("Bu adımda kaydet", fontSize = 12.sp, color = Color(0xFF6B6B6B), modifier = Modifier.padding(top = 6.dp))
+            Text("Kaydet", fontSize = 12.sp, color = Color(0xFF6B6B6B), modifier = Modifier.padding(top = 6.dp))
             for (k in s.measureKeys.split(",").map { it.trim() }.filter { it.isNotEmpty() }) {
                 val f = Fields.get(k) ?: continue
                 val m = ms[k]
@@ -370,14 +395,12 @@ private fun StepCard(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            if (!isDone) {
-                Button(onClick = { onDone(true) }, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("step_complete_" + s.id)) {
-                    Text("Adımı tamamla ✓", fontSize = 16.sp)
-                }
-            } else {
-                OutlinedButton(onClick = { onDone(false) }, modifier = Modifier.fillMaxWidth()) { Text("Tamamlandı – geri al") }
+        if (!isDone) {
+            Button(onClick = { onDone(true) }, modifier = Modifier.fillMaxWidth().height(52.dp).padding(top = 6.dp).testTag("step_complete_" + s.id)) {
+                Text("Adımı tamamla ✓", fontSize = 16.sp)
             }
+        } else {
+            TextButton(onClick = { onDone(false) }, modifier = Modifier.fillMaxWidth()) { Text("Tamamlandı · geri al") }
         }
     }
 }

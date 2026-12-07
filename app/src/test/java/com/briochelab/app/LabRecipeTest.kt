@@ -107,11 +107,31 @@ class LabRecipeTest {
         }
     }
 
-    @Test fun asamalarSiraliVeSekizAsamaVar() {
+    @Test fun asamalarSiraliBosluksuzVeAdli() {
+        val count = mapOf("AK" to 7, "ZL" to 6, "MX" to 7)
         for (r in Seeds.all) {
-            assertEquals(r.prefix, (1..8).toSet(), r.steps.map { it.stage }.toSet())
+            assertEquals(r.prefix, (1..count[r.prefix]!!).toSet(), r.steps.map { it.stage }.toSet())
             val stages = r.steps.map { it.stage }
             assertEquals(r.prefix, stages.sorted(), stages)
+            for (st in stages.distinct()) assertTrue(r.prefix + " aşama $st adsız", !r.stages[st].isNullOrBlank())
+            // Onceki aksam adimlari en basta ve bitisik
+            val days = r.steps.map { it.day }
+            assertEquals(r.prefix, days.sortedBy { it }, days)
+        }
+    }
+
+    @Test fun herMalzemeBirAdimdaTartilir() {
+        for (r in Seeds.all) {
+            val comps = r.ings.map { it.comp }.toSet()
+            val weighed = HashSet<String>()
+            for (s in r.steps) {
+                val lc = LabCalc.listComponents(s.body)
+                for (c in lc) assertTrue(r.prefix + " / " + s.title + ": bilinmeyen bileşen " + c, c in comps)
+                weighed.addAll(r.ings.filter { it.comp in lc || it.name in LabCalc.placeholderNames(s.body) }.map { it.name })
+                // Liste etiketi ekrana yazi olarak cikmaz
+                assertTrue(!LabCalc.render(s.body, grams(r), null, r.pieceG, null).text.contains("liste:"))
+            }
+            for (i in r.ings) assertTrue(r.prefix + ": " + i.name + " hiçbir adımda tartılmıyor", i.name in weighed)
         }
     }
 
@@ -152,10 +172,10 @@ class LabRecipeTest {
     @Test fun protokolSureleriBagimsizHesapla() {
         // AK uretim gunu (paralel on isitma haric, istege bagli 4 °C dahil):
         // min 4+4+2+30+15+30+10+70+12+30 = 207 · max 4+6+4+30+30+60+15+100+14+45 = 308
-        // onceki gun: 60 + 720..960 + 30..60 = 810..1080
+        // onceki aksam: poolish 60 + buzdolabi 720..960 = 780..1020 (tangzhong sogumasi poolish beklerken, paralel)
         val t = LabCalc.timeTotals(Seeds.akali.steps.map { StepTime(it.tMin, it.tMax, it.day, it.parallel, it.optional) })
-        assertEquals(810, t.prevMin)
-        assertEquals(1080, t.prevMax)
+        assertEquals(780, t.prevMin)
+        assertEquals(1020, t.prevMax)
         assertEquals(207, t.dayMin)
         assertEquals(308, t.dayMax)
     }
