@@ -35,6 +35,12 @@ data class RestoreResult(val added: Int, val skipped: Int)
 class Repo(private val ctx: Context, val db: AppDb) {
     val dao: BDao = db.dao()
 
+    /**
+     * Islem (transaction) her zaman IO dagiticisinda calisir; cagiran ekranin coroutine baglamindan
+     * (ozellikle test ortaminin kare/uygulama yakalayicilarindan) bagimsiz olur.
+     */
+    suspend fun <T> tx(block: suspend () -> T): T = withContext(Dispatchers.IO) { db.withTransaction(block) }
+
     val photosDir: File
         get() {
             val d = File(ctx.filesDir, "photos")
@@ -70,7 +76,7 @@ class Repo(private val ctx: Context, val db: AppDb) {
         return n
     }
 
-    suspend fun installSeed(sr: SeedRecipe): Long = db.withTransaction {
+    suspend fun installSeed(sr: SeedRecipe): Long = tx {
         val now = AppClock.now()
         val rid = dao.insertRecipe(
             Recipe(code = sr.code, name = sr.name, description = sr.description, goal = sr.goal,
@@ -108,7 +114,7 @@ class Repo(private val ctx: Context, val db: AppDb) {
 
     // ------------------------------------------------------------------ Receteler
 
-    suspend fun createRecipe(name: String, description: String, goal: String): Long = db.withTransaction {
+    suspend fun createRecipe(name: String, description: String, goal: String): Long = tx {
         val count = dao.dumpRecipes().size
         val now = System.currentTimeMillis()
         val rid = dao.insertRecipe(
@@ -130,8 +136,8 @@ class Repo(private val ctx: Context, val db: AppDb) {
     suspend fun versionLocked(versionId: Long): Boolean = dao.experimentCountForVersionOnce(versionId) > 0
 
     /** Mevcut surumu yeni surum olarak kopyalar. Eski surum degismez. Olcekleme istege baglidir. */
-    suspend fun newVersionFrom(versionId: Long, newFlour: Double?, targetDough: Double?, note: String): Long? = db.withTransaction {
-        val src = dao.getVersion(versionId) ?: return@withTransaction null
+    suspend fun newVersionFrom(versionId: Long, newFlour: Double?, targetDough: Double?, note: String): Long? = tx {
+        val src = dao.getVersion(versionId) ?: return@tx null
         val ings = dao.ingredientsOfOnce(versionId)
         val all = dao.versionsOfOnce(src.recipeId)
         val nextNo = (all.maxOfOrNull { it.versionNo } ?: 0) + 1
@@ -163,8 +169,8 @@ class Repo(private val ctx: Context, val db: AppDb) {
     }
 
     /** Bir surumu (malzeme, protokol, profil) yeni ve bagimsiz bir receteye kopyalar. */
-    suspend fun copyToNewRecipe(versionId: Long, name: String, prefix: String): Long? = db.withTransaction {
-        val src = dao.getVersion(versionId) ?: return@withTransaction null
+    suspend fun copyToNewRecipe(versionId: Long, name: String, prefix: String): Long? = tx {
+        val src = dao.getVersion(versionId) ?: return@tx null
         val srcRecipe = dao.getRecipe(src.recipeId)
         val count = dao.dumpRecipes().size
         val now = AppClock.now()
@@ -215,7 +221,7 @@ class Repo(private val ctx: Context, val db: AppDb) {
         return RecipeSnapshot.encode(r, v, dao.ingredientsOfOnce(v.id), AppClock.now())
     }
 
-    suspend fun createExperiment(e: Experiment, variables: List<ExperimentVariable>, prefill: Map<String, ProcessMeasurement>): Long = db.withTransaction {
+    suspend fun createExperiment(e: Experiment, variables: List<ExperimentVariable>, prefill: Map<String, ProcessMeasurement>): Long = tx {
         val now = AppClock.now()
         val code = nextExperimentCode(prefixForVersion(e.versionId))
         val id = dao.insertExperiment(e.copy(id = 0, code = code, createdAt = now, recipeSnapshot = snapshotJson(e.versionId)))
@@ -351,7 +357,7 @@ class Repo(private val ctx: Context, val db: AppDb) {
     /** Tum mevcut verinin yerine yedegi koyar. */
     suspend fun restoreReplace(d: BackupData): RestoreResult {
         writeSafetyBackup()
-        db.withTransaction {
+        tx {
             dao.clearRecipes()
             dao.clearExperiments()
             dao.clearPhotos()
@@ -386,7 +392,7 @@ class Repo(private val ctx: Context, val db: AppDb) {
         writeSafetyBackup()
         var added = 0
         var skipped = 0
-        db.withTransaction {
+        tx {
             val existingRecipeCodes = dao.dumpRecipes().map { it.code }.toSet()
             val existingExpCodes = dao.dumpExperiments().map { it.code }.toSet()
             val recipeMap = HashMap<Long, Long>()

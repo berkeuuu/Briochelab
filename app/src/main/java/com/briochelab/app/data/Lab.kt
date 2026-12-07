@@ -10,7 +10,6 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.room.withTransaction
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -151,7 +150,7 @@ class Production(private val ctx: Context, private val repo: Repo) {
     private val dao = repo.dao
 
     /** Surum icin deneme kaydi (AK-001 gibi) ve uretim oturumu acar. Donus: oturum kimligi. */
-    suspend fun start(versionId: Long): Long = repo.db.withTransaction {
+    suspend fun start(versionId: Long): Long = repo.tx {
         val v = dao.getVersion(versionId) ?: throw IllegalArgumentException("Sürüm yok")
         val r = dao.getRecipe(v.recipeId)
         val profile = dao.profileOnce(versionId)
