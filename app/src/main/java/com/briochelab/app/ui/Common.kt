@@ -112,7 +112,7 @@ fun CardBox(modifier: Modifier = Modifier, tint: Color? = null, content: @Compos
     }
 }
 
-/** Otomatik hesaplanan degerler mavi zeminle, "Hesaplanan" etiketiyle gosterilir. */
+/** Otomatik hesaplanan degerler mavi zeminle gosterilir. */
 @Composable
 fun CalcRow(label: String, value: String, note: String? = null) {
     Box(
@@ -123,7 +123,6 @@ fun CalcRow(label: String, value: String, note: String? = null) {
                 Text(label, modifier = Modifier.weight(1f), fontSize = 14.sp)
                 Text(value, fontWeight = FontWeight.Bold, color = CalcInk, fontSize = 16.sp)
             }
-            Text("Hesaplanan değer", fontSize = 10.sp, color = CalcInk)
             if (note != null) Text(note, fontSize = 12.sp, color = Color(0xFF444444))
         }
     }
@@ -348,3 +347,47 @@ fun ClickableCard(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Colo
 }
 
 fun Modifier.w(dp: Int): Modifier = this.width(dp.dp)
+
+/** Basligina dokununca acilip kapanan bolum. Ayrintilari varsayilan olarak gizleyip ekrani sade tutar. */
+@Composable
+fun Collapsible(title: String, subtitle: String? = null, initiallyOpen: Boolean = false, tag: String? = null, content: @Composable () -> Unit) {
+    var open by remember(title) { mutableStateOf(initiallyOpen) }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 12.dp, vertical = 12.dp)
+                .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, color = Brown, fontSize = 16.sp)
+                if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = Color(0xFF6B6B6B))
+            }
+            Text(if (open) "▲" else "▼", color = Brown, fontSize = 14.sp)
+        }
+        if (open) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { content() }
+    }
+}
+
+/** Kisa ozet kutusu (ust satirda etiket, altinda deger). */
+@Composable
+fun Pill(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier.padding(3.dp).clip(RoundedCornerShape(10.dp)).background(CalcTint).padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Text(label, fontSize = 11.sp, color = Color(0xFF555555), maxLines = 1)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CalcInk, maxLines = 2)
+    }
+}
+
+/** Ikili satirlar halinde ozet kutulari. */
+@Composable
+fun PillGrid(items: List<Pair<String, String>>) {
+    for (row in items.chunked(2)) {
+        Row(Modifier.fillMaxWidth()) {
+            for ((l, v) in row) Pill(l, v, Modifier.weight(1f))
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}

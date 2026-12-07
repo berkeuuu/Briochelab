@@ -166,22 +166,22 @@ class EndToEndProductionTest {
 
     @Test
     fun akaliReceteBastanSonaUygulamaUzerinden() {
-        // ---------------------------------------------------------------- 1. Ar-Ge ekrani ve recete
+        // ---------------------------------------------------------------- 1. Receteler sekmesi ve recete
         waitDb { dao.recipeByCode("R-AK") != null }
-        shot("00_ana_ekran")
-        clickTag("open_lab")
-        waitTag("labrecipe_AK")
-        shot("01_arge_receteler")
-        clickTag("labrecipe_AK")
+        waitTag("recipe_R-AK")
+        shot("00_receteler")
+        clickTag("recipe_R-AK")
         waitTag("lab_title")
         val recipe = runBlocking { dao.recipeByCode("R-AK")!! }
         val version = runBlocking { dao.versionsOfOnce(recipe.id).first() }
         val ings = runBlocking { dao.ingredientsOfOnce(version.id) }
         val steps = runBlocking { dao.stepsOnce(version.id) }
-        assertEquals(13, ings.size)
-        rule.onAllNodesWithText("1.009,75 g", substring = true).fetchSemanticsNodes().let { assertTrue("toplam hamur görünmeli", it.isNotEmpty()) }
-        rule.onAllNodesWithText("11 adet × 90 g", substring = true).fetchSemanticsNodes().let { assertTrue("adet görünmeli", it.isNotEmpty()) }
-        shot("02_akali_recete")
+        assertEquals(15, ings.size)
+        rule.onAllNodesWithText("1.010 g", substring = true).fetchSemanticsNodes().let { assertTrue("toplam hamur görünmeli", it.isNotEmpty()) }
+        rule.onAllNodesWithText("11 × 90 g", substring = true).fetchSemanticsNodes().let { assertTrue("adet görünmeli", it.isNotEmpty()) }
+        shot("01_akali_recete")
+        clickTag("toggle_steps")
+        shot("02_akali_adimlar")
 
         // ---------------------------------------------------------------- 2. Uretimi baslat
         clickTag("start_run")
@@ -190,22 +190,13 @@ class EndToEndProductionTest {
         val run = runBlocking { dao.activeRuns().first().first() }
         val expId = run.experimentId!!
         log.append("Üretim başladı: run=").append(run.id).append(" deneme=").append(expId).append('\n')
-
-        // ---------------------------------------------------------------- 3. Asama 1: tartim
-        node("stage_title").assertTextContains("Aşama 1", substring = true)
-        for (i in ings) {
-            val tag = "ing_" + i.id
-            node(tag).assertTextContains(Fmt.num(i.grams, 2) + " g", substring = true)
-            clickTag(tag)
-        }
-        waitDb { dao.runItemsOnce(run.id).count { it.itemKey.startsWith("ing:") && it.done } == ings.size }
-        log.append("Aşama 1: ").append(ings.size).append(" malzeme tartıldı ve ekrandaki gramajlar reçeteyle aynı\n")
-        shot("03_asama1_tartim")
+        node("stage_title").assertTextContains("Aşama 1/7", substring = true)
+        shot("03_asama1_acik")
 
         val timedElapsed = HashMap<Long, Double>()
         val stages = steps.map { it.stage }.distinct().sorted()
         for (stage in stages) {
-            node("stage_title").assertTextContains("Aşama $stage", substring = true)
+            node("stage_title").assertTextContains("Aşama $stage/", substring = true)
             for (s in steps.filter { it.stage == stage }) {
                 runStep(s, ings, version, run.id, expId, timedElapsed)
             }
@@ -217,7 +208,10 @@ class EndToEndProductionTest {
 
         // ---------------------------------------------------------------- 4. Uretimi bitir
         val done = runBlocking { dao.runItemsOnce(run.id).filter { it.done }.map { it.itemKey }.toSet() }
-        for (stage in stages) assertTrue("aşama $stage tamamlanmalı", com.briochelab.app.ui.stageComplete(stage, steps, done, ings))
+        for (stage in stages) assertTrue("aşama $stage tamamlanmalı", com.briochelab.app.ui.stageComplete(stage, steps, done))
+        // Her malzeme bir adimin tartim listesinde gorundu ve isaretlendi
+        assertEquals(ings.map { "ing:" + it.id }.toSet(), done.filter { it.startsWith("ing:") }.toSet())
+        log.append("Tartım: ").append(ings.size).append(" malzemenin hepsi adım kartlarında işaretlendi\n")
         clickTag("finish_run")
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Bitir").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Bitir").performClick()
@@ -255,15 +249,19 @@ class EndToEndProductionTest {
         shot("06_0_24_48_saat")
 
         // ---------------------------------------------------------------- 7. Karsilastirma
-        // Yigin: Ana ekran > Ar-Ge > Recete > Deneme. Iki kez geri -> Ar-Ge ekrani
+        // Yigin: Receteler > Recete > Deneme. Iki kez geri -> Receteler sekmesi
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
-        clickTag("tile_Ar-Ge karşılaştırma")
+        clickTag("tab_Denemeler")
+        waitTag("open_compare")
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("AK-001", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("07_denemeler")
+        clickTag("open_compare")
         waitTag("cmp_exp_AK-001")
         node("cmp_exp_AK-001").assertTextContains("Öncelik puanı", substring = true)
-        shot("07_karsilastirma")
+        shot("08_karsilastirma")
 
         // ---------------------------------------------------------------- 8. Veritabani dogrulamalari
         runBlocking {
@@ -319,20 +317,45 @@ class EndToEndProductionTest {
         }
         log.append("Uçtan uca test tamamlandı.\n")
 
-        // ---------------------------------------------------------------- 9. Mevcut ekranlar hala calisiyor
-        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        // ---------------------------------------------------------------- 9. Diger sekmeler ve eski veriler
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Reçetelerim").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Reçetelerim").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        rule.waitForIdle()
+        clickTag("tab_Üretim")
+        waitTag("labrecipe_AK")
+        shot("09_uretim_sekmesi")
+        clickTag("tab_Araçlar")
+        waitTag("tile_Alışveriş listesi")
+        shot("10_araclar")
+        clickTag("tab_Reçeteler")
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Eski brioche").fetchSemanticsNodes().isNotEmpty() }
-        shot("08_recetelerim")
+        shot("11_receteler_son")
     }
 
     private fun runStep(s: ProtocolStep, ings: List<Ingredient>, v: RecipeVersion, runId: Long, expId: Long, timed: HashMap<Long, Double>) {
         val card = "step_" + s.id
         waitTag(card)
+        // Kart kapaliysa ac (siradaki adim kendiliginden acik gelir)
+        // Onceki adimin tamamlanmasi veritabanindan gelince siradaki kart kendiliginden acilir; bunu bekle
+        val autoOpened = try {
+            rule.waitUntil(4_000) { rule.onAllNodesWithTag("step_complete_" + s.id).fetchSemanticsNodes().isNotEmpty() }
+            true
+        } catch (e: Throwable) {
+            false
+        }
+        if (!autoOpened) {
+            log.append("  kart açıldı: ").append(s.title).append('\n')
+            clickTag("step_head_" + s.id)
+        }
+        // Tartim listesi: adimda gereken her malzeme recetedeki gramajla gorunur ve isaretlenir
+        for (i in com.briochelab.app.ui.stepIngredients(s, ings)) {
+            val tag = "ing_" + i.id
+            node(tag).assertTextContains(Fmt.num(i.grams, 2) + " g", substring = true)
+            val already = runBlocking { dao.runItemsOnce(runId).any { it.itemKey == "ing:" + i.id && it.done } }
+            if (!already) {
+                clickTag(tag)
+                waitDb { dao.runItemsOnce(runId).any { it.itemKey == "ing:" + i.id && it.done } }
+            }
+        }
         // Ekrandaki gramajlar recetedeki ile ayni mi?
         for (name in LabCalc.placeholderNames(s.body).distinct()) {
             val g = ings.first { it.name == name }.grams

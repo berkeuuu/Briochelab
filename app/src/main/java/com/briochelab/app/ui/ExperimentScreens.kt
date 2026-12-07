@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -285,6 +286,7 @@ fun HistoryScreen() {
     var status by remember { mutableStateOf("") }
     var range by remember { mutableStateOf(0) }
     var tag by remember { mutableStateOf("") }
+    var showFilters by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<Long>() }
 
     val versionById = versions.associateBy { it.id }
@@ -312,33 +314,40 @@ fun HistoryScreen() {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             item {
                 Spacer8()
-                Button(onClick = { nav.push(Screen.NewExperiment()) }, modifier = Modifier.fillMaxWidth()) { Text("Yeni deney") }
-                Spacer8()
-                TextEdit("Deney ara (kod, ad, not, etiket, reçete…)", "", { q = it })
-                Row(Modifier.padding(top = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { nav.push(Screen.LabCompare) }, modifier = Modifier.weight(1f).testTag("open_compare")) { Text("Karşılaştır", fontSize = 13.sp, maxLines = 1) }
+                    OutlinedButton(onClick = { nav.push(Screen.Home) }, modifier = Modifier.weight(1f).testTag("open_stats")) { Text("İstatistik", fontSize = 13.sp, maxLines = 1) }
+                    OutlinedButton(onClick = { nav.push(Screen.NewExperiment()) }, modifier = Modifier.weight(1f)) { Text("+ Elle", fontSize = 13.sp, maxLines = 1) }
+                }
+                Hint("Adım adım üretim yaptığında deneme kendiliğinden açılır. '+ Elle' protokolsüz kayıt içindir.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { TextEdit("Ara (kod, ad, not, reçete…)", "", { q = it }) }
+                    TextButton(onClick = { showFilters = !showFilters }) { Text(if (showFilters) "Filtreyi gizle" else "Filtrele") }
+                }
+                if (showFilters) Row(Modifier.padding(top = 4.dp)) {
                     Chip("Tümü", status.isEmpty()) { status = "" }
                     Chip("Aktif", status == "ACTIVE") { status = "ACTIVE" }
                     Chip("Planlandı", status == "PLANNED") { status = "PLANNED" }
                     Chip("Tamamlandı", status == "COMPLETED") { status = "COMPLETED" }
                 }
-                Row {
+                if (showFilters) Row {
                     Chip("Tüm zamanlar", range == 0) { range = 0 }
                     Chip("7 gün", range == 1) { range = 1 }
                     Chip("30 gün", range == 2) { range = 2 }
                     Chip("Bu yıl", range == 3) { range = 3 }
                 }
-                if (allTags.isNotEmpty()) {
+                if (showFilters && allTags.isNotEmpty()) {
                     Text("Etiket", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     androidx.compose.foundation.lazy.LazyRow {
                         item { Chip("Hepsi", tag.isEmpty()) { tag = "" } }
                         items(allTags) { t -> Chip(t, tag == t) { tag = if (tag == t) "" else t } }
                     }
                 }
-                Hint("Karşılaştırmak için kartların sağındaki kutuları işaretle (en az 2).")
+                if (exps.size >= 2) Hint("Yan yana görmek için kartlardaki kutuları işaretle (en az 2).")
                 if (exps.isEmpty()) {
                     CardBox(tint = BrownLight) {
                         Text("Henüz deney yok", fontWeight = FontWeight.Bold)
-                        BodyText("\"Yeni deney\" ile ilk kaydını oluştur.")
+                        BodyText("Reçeteler sekmesinden bir reçete açıp 'Üretimi başlat'a dokununca ilk deneme burada görünür.")
                     }
                 } else if (shown.isEmpty()) {
                     Hint("Filtreye uyan deney yok.")

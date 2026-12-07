@@ -147,6 +147,10 @@ object LabCalc {
 
     private val placeholder = Regex("\\{g:([^}]+)\\}")
     private val token = Regex("\\{(pieces|piece|dough|remnant)\\}")
+    private val listTag = Regex("\\{liste:([^}]+)\\}")
+
+    /** {liste:Bilesen} etiketleri: o bilesenin tum malzemeleri adim kartinda tartim listesi olarak gosterilir ("*" = hepsi). */
+    fun listComponents(text: String): List<String> = listTag.findAll(text).map { it.groupValues[1].trim() }.toList()
 
     /**
      * Adim metnindeki {g:Ad} yer tutucularini guncel gramajla, {pieces} {piece} {dough} {remnant}
@@ -155,7 +159,8 @@ object LabCalc {
     fun render(text: String, grams: Map<String, Double>, split: PieceSplit?, pieceG: Double?, doughG: Double?): RenderResult {
         val missing = ArrayList<String>()
         val used = ArrayList<String>()
-        var out = placeholder.replace(text) { m ->
+        val clean = listTag.replace(text, "").replace(Regex("  +"), " ").trim()
+        var out = placeholder.replace(clean) { m ->
             val name = m.groupValues[1].trim()
             val g = grams[name]
             if (g == null) {

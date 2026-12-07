@@ -43,78 +43,6 @@ import kotlinx.coroutines.launch
 // Reçeteler listesi
 // ---------------------------------------------------------------------------------------------
 
-@Composable
-fun RecipesScreen() {
-    val repo = LocalRepo.current
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    val recipes by rememberFlow(emptyList<Recipe>()) { repo.dao.recipes() }
-    val versions by rememberFlow(emptyList<RecipeVersion>()) { repo.dao.allVersions() }
-    var q by remember { mutableStateOf("") }
-    var showNew by remember { mutableStateOf(false) }
-
-    Page {
-        Button(onClick = { showNew = true }, modifier = Modifier.fillMaxWidth()) { Text("Yeni reçete oluştur") }
-        Spacer8()
-        TextEdit("Reçete ara (ad, kod veya açıklama)", "", { q = it })
-        Spacer8()
-        val shown = recipes.filter {
-            q.isBlank() || it.name.contains(q, ignoreCase = true) || it.code.contains(q, ignoreCase = true) ||
-                it.description.contains(q, ignoreCase = true)
-        }
-        if (recipes.isEmpty()) {
-            CardBox(tint = BrownLight) {
-                Text("Henüz reçete yok", fontWeight = FontWeight.Bold)
-                BodyText("\"Yeni reçete oluştur\" ile başla. Un, su, süt, yumurta, tereyağı, şeker, tuz ve maya satırları hazır gelir; gramajları sen girersin.")
-            }
-        } else if (shown.isEmpty()) {
-            Hint("Aramaya uyan reçete yok.")
-        }
-        for (r in shown) {
-            val vs = versions.filter { it.recipeId == r.id }
-            ClickableCard(onClick = { nav.push(Screen.RecipeDetail(r.id)) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text(r.code, fontSize = 12.sp, color = Brown)
-                }
-                Text(
-                    vs.size.toString() + " sürüm" + (if (vs.isNotEmpty()) " · son: v" + (vs.maxOf { it.versionNo }) else "") +
-                        " · " + Util.date(r.createdAt),
-                    fontSize = 12.sp
-                )
-                if (r.description.isNotBlank()) Text(r.description, fontSize = 13.sp, maxLines = 2)
-            }
-        }
-    }
-
-    if (showNew) {
-        var n by remember { mutableStateOf("") }
-        var d by remember { mutableStateOf("") }
-        var g by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showNew = false },
-            title = { Text("Yeni reçete") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TextEdit("Reçete adı", n, { n = it })
-                    TextEdit("Açıklama", d, { d = it }, minLines = 2)
-                    TextEdit("Hedef", g, { g = it }, minLines = 2)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showNew = false
-                    scope.launch {
-                        val id = repo.createRecipe(n, d, g)
-                        nav.push(Screen.RecipeDetail(id))
-                    }
-                }) { Text("Oluştur") }
-            },
-            dismissButton = { TextButton(onClick = { showNew = false }) { Text("Vazgeç") } }
-        )
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Reçete ayrıntısı: bilgiler + sürümler
 // ---------------------------------------------------------------------------------------------
@@ -182,7 +110,7 @@ fun RecipeDetailScreen(recipeId: Long) {
                     Text("Malzeme gramajları henüz girilmedi", fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { nav.push(Screen.LabRecipe(v.id)) }, modifier = Modifier.weight(1f)) { Text("Ar-Ge / üretim", fontSize = 12.sp) }
+                    OutlinedButton(onClick = { nav.push(Screen.LabRecipe(v.id)) }, modifier = Modifier.weight(1f)) { Text("Aç", fontSize = 12.sp) }
                     OutlinedButton(onClick = { copyFrom = v }, modifier = Modifier.weight(1f)) { Text("Yeni sürüme kopyala", fontSize = 12.sp) }
                     Button(
                         onClick = { nav.push(Screen.NewExperiment(ExpDraft(versionId = v.id, planned = false))) },

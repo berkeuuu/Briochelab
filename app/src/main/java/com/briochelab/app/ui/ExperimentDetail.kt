@@ -84,7 +84,8 @@ private class Ctx(
     val allExps: List<Experiment>
 )
 
-private val tabNames = listOf("Genel", "Koşullar", "Kontrol listesi", "Notlar", "Fotoğraflar", "Değerlendirme", "Öneriler", "0/24/48 s")
+/** Sekme numaralari sabittir (dışarıdan ExperimentDetail(id, 5) gibi açılır); görünen liste deneme türüne göre süzülür. */
+private val tabNames = listOf("Genel", "Ölçümler", "Kontrol listesi", "Notlar", "Fotoğraf", "Puanla", "Öneriler", "0/24/48 s")
 
 private val criticalFields = listOf(
     "doughTemp" to "Yoğurma sonu hamur sıcaklığı",
@@ -116,6 +117,7 @@ fun ExperimentDetailScreen(id: Long, tab: Int) {
     }
 
     val vid = cur?.versionId
+    val protocol by rememberFlow(emptyList<com.briochelab.app.data.ProtocolStep>(), vid) { if (vid == null) flowOf(emptyList()) else dao.stepsOf(vid) }
     val version by rememberFlow<RecipeVersion?>(null, vid) { if (vid == null) flowOf<RecipeVersion?>(null) else dao.version(vid) }
     val ings by rememberFlow(emptyList<Ingredient>(), vid) { if (vid == null) flowOf(emptyList<Ingredient>()) else dao.ingredientsOf(vid) }
     val msList by rememberFlow<List<ProcessMeasurement>?>(null, id) { dao.measurementsOf(id) }
@@ -153,9 +155,11 @@ fun ExperimentDetailScreen(id: Long, tab: Int) {
 
     Column(Modifier.fillMaxSize()) {
         CardBoxHeader(e)
-        ScrollableTabRow(selectedTabIndex = tabIdx, edgePadding = 0.dp) {
-            tabNames.forEachIndexed { i, n ->
-                Tab(selected = tabIdx == i, onClick = { tabIdx = i }, text = { Text(n, fontSize = 13.sp) })
+        // Adım adım üretimle yapılan denemede kontrol listesi üretim ekranındadır; burada gizlenir.
+        val visible = tabNames.indices.filter { !(it == 2 && protocol.isNotEmpty()) }
+        ScrollableTabRow(selectedTabIndex = visible.indexOf(tabIdx).coerceAtLeast(0), edgePadding = 0.dp) {
+            for (i in visible) {
+                Tab(selected = tabIdx == i, onClick = { tabIdx = i }, text = { Text(tabNames[i], fontSize = 13.sp) }, modifier = Modifier.testTag("exptab_$i"))
             }
         }
         Box(Modifier.weight(1f)) {

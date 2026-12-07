@@ -108,4 +108,43 @@ class MigrationTest {
         db.close()
         db2.close()
     }
+
+    @Test fun eskiKurulumaSadeSurumEklenirEskiSurumDegismez() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDb::class.java).allowMainThreadQueries().build()
+        val dao = db.dao()
+        val repo = Repo(ctx, db)
+        // 1.1.0 kurulumu: receteler v1 olarak kurulu, v2 isareti yok
+        val prefs = ctx.getSharedPreferences("briochelab", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(Seeds.PREF_KEY, true).putBoolean(Seeds.PREF_KEY_V2, false).apply()
+        for (sr in Seeds.all) repo.installSeed(sr)
+        val ak = dao.recipeByCode("R-AK")!!
+        dao.updateRecipe(ak.copy(name = Seeds.oldNames["R-AK"]!!))
+        val zl = dao.recipeByCode("R-ZL")!!
+        dao.updateRecipe(zl.copy(name = "Benim Zula"))
+        val akV1 = dao.versionsOfOnce(ak.id).single()
+        val v1Steps = dao.stepsOnce(akV1.id).map { it.title }
+        val expId = dao.insertExperiment(com.briochelab.app.data.Experiment(code = "AK-001", name = "ilk", date = 1, versionId = akV1.id, createdAt = 1))
+
+        repo.ensureDefaults()
+        for (sr in Seeds.all) {
+            val r = dao.recipeByCode(sr.code)!!
+            val vs = dao.versionsOfOnce(r.id).sortedBy { it.versionNo }
+            assertEquals(sr.code, 2, vs.size)
+            assertEquals(Seeds.V2_NOTE, vs.last().note)
+            assertEquals(vs.first().id, vs.last().parentVersionId)
+            assertEquals(sr.steps.size, dao.stepsOnce(vs.last().id).size)
+            assertEquals(sr.ings.size, dao.ingredientsOfOnce(vs.last().id).size)
+            assertTrue(dao.stepsOnce(vs.last().id).all { it.stageTitle.isNotBlank() })
+        }
+        assertEquals("Akali tipi (deneysel)", dao.recipeByCode("R-AK")!!.name)
+        assertEquals("Benim Zula", dao.recipeByCode("R-ZL")!!.name)
+        // Eski surum ve deneme aynen
+        assertEquals(v1Steps, dao.stepsOnce(akV1.id).map { it.title })
+        assertEquals(akV1.id, dao.getExperiment(expId)!!.versionId)
+        // Tekrar calismaz
+        repo.ensureDefaults()
+        assertEquals(0, repo.upgradeSeedsToV2())
+        assertEquals(2, dao.versionsOfOnce(ak.id).size)
+        db.close()
+    }
 }

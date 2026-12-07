@@ -3,6 +3,8 @@ package com.briochelab.app.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,83 +78,6 @@ fun timeText(steps: List<ProtocolStep>): String {
 }
 
 // =============================================================================================
-// Ar-Ge ana ekrani
-// =============================================================================================
-
-@Composable
-fun LabHomeScreen() {
-    val repo = LocalRepo.current
-    val nav = LocalNav.current
-    val dao = repo.dao
-    val scope = rememberCoroutineScope()
-    val recipes by rememberFlow(emptyList<Recipe>()) { dao.recipes() }
-    val versions by rememberFlow(emptyList<RecipeVersion>()) { dao.allVersions() }
-    val profiles by rememberFlow(emptyList<RecipeProfile>()) { dao.allProfiles() }
-    val ings by rememberFlow(emptyList<Ingredient>()) { dao.allIngredients() }
-    val runs by rememberFlow(emptyList<ProductionRun>()) { dao.activeRuns() }
-    val exps by rememberFlow(emptyList<Experiment>()) { dao.experiments() }
-    var msg by remember { mutableStateOf<String?>(null) }
-
-    Page {
-        CardBox(tint = WarnTint) {
-            Text("Deneysel reçeteler", fontWeight = FontWeight.Bold, color = Brown)
-            BodyText("Akali, Zula ve Signature reçeteleri araştırmaya dayanan hipotezlerdir; henüz test edilmedi. Gerçek reçeteler kamuya açık değil. Her denemeyi kaydet, sonuçlara göre sürüm oluştur.")
-        }
-        if (runs.isNotEmpty()) {
-            SectionTitle("Devam eden üretim")
-            for (r in runs) {
-                val e = exps.firstOrNull { it.id == r.experimentId }
-                ClickableCard(onClick = { nav.push(Screen.Production(r.id)) }, tint = BrownLight, modifier = Modifier.testTag("run_" + r.id)) {
-                    Text((e?.code ?: "Üretim") + " · aşama " + r.currentStage + "/8", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("Başlangıç: " + Util.dateTime(r.startedAt), fontSize = 13.sp)
-                }
-            }
-        }
-        SectionTitle("Ar-Ge reçeteleri (500 g un)")
-        val lab = recipes.filter { isLabRecipe(it, versions, profiles) }.sortedBy { it.code }
-        if (lab.isEmpty()) Hint("Ar-Ge reçetesi yok. Aşağıdaki düğmeyle Akali / Zula / Signature reçetelerini ekleyebilirsin.")
-        for (r in lab) {
-            val v = latestVersion(r, versions) ?: continue
-            val vi = ings.filter { it.versionId == v.id }.map { Logic.toCIng(it) }
-            val st = LabCalc.stats(vi, com.briochelab.app.calc.Cat.defaultWater)
-            val sp = v.targetPieceG?.let { LabCalc.split(st.dough, it, v.lossPct) }
-            ClickableCard(onClick = { nav.push(Screen.LabRecipe(v.id)) }, modifier = Modifier.testTag("labrecipe_" + r.trialPrefix)) {
-                Text(r.name, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Brown)
-                Text(r.code + " · v" + v.versionNo + (if (r.trialPrefix.isNotBlank()) " · deneme kodu " + r.trialPrefix + "-NNN" else ""), fontSize = 12.sp)
-                Text(
-                    "Hamur " + Fmt.num(st.dough, 2) + " g · " + (sp?.whole?.toString() ?: "—") + " adet × " + Fmt.num(v.targetPieceG, 0) +
-                        " g · tereyağı " + Fmt.pct(st.butterPct, 0) + " · şeker " + Fmt.pct(st.sugarPct, 0) + " · yumurta " + Fmt.pct(st.eggPct, 0),
-                    fontSize = 13.sp, color = CalcInk
-                )
-            }
-        }
-        SectionTitle("Araçlar")
-        val tiles = listOf(
-            Triple<String, String, () -> Unit>("Alışveriş listesi", "Alınması gerekenler, bağlantılar, toplam maliyet", { nav.push(Screen.Shopping) }),
-            Triple<String, String, () -> Unit>("Ar-Ge karşılaştırma", "Reçeteler ve denemeler, öncelikli puan, grafikler", { nav.push(Screen.LabCompare) }),
-            Triple<String, String, () -> Unit>("Hesaplayıcılar", "Su sıcaklığı, tangzhong, porsiyon, pişirme kaybı", { nav.push(Screen.Calculators) }),
-            Triple<String, String, () -> Unit>("Fiyat listesi", "Malzeme fiyatlarını elle güncelle", { nav.push(Screen.Prices) })
-        )
-        for (t in tiles) {
-            ClickableCard(onClick = t.third, modifier = Modifier.testTag("tile_" + t.first)) {
-                Text(t.first, fontWeight = FontWeight.Bold, color = Brown, fontSize = 16.sp)
-                Text(t.second, fontSize = 13.sp)
-            }
-        }
-        Spacer8()
-        OutlinedButton(onClick = {
-            scope.launch {
-                val n = repo.installMissingSeeds()
-                msg = if (n == 0) "Akali, Zula ve Signature reçeteleri zaten mevcut." else "$n reçete eklendi."
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Eksik Ar-Ge reçetelerini ekle") }
-        Spacer8()
-    }
-    val m = msg
-    if (m != null) MessageDialog("Ar-Ge reçeteleri", m) { msg = null }
-}
-
-// =============================================================================================
 // Ar-Ge recete detayi
 // =============================================================================================
 
@@ -187,7 +112,6 @@ fun LabRecipeScreen(versionId: Long) {
     var handling by remember { mutableStateOf<Double?>(2.0) }
     var bakeLoss by remember { mutableStateOf<Double?>(11.0) }
     var scrap by remember { mutableStateOf<Double?>(3.0) }
-    var showSteps by remember { mutableStateOf(false) }
     var copyAsk by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
 
@@ -205,21 +129,33 @@ fun LabRecipeScreen(versionId: Long) {
     val active = runs.firstOrNull { it.versionId == versionId }
     val myExps = exps.filter { it.versionId == versionId }
 
+    val allVersions by rememberFlow(emptyList<RecipeVersion>(), v.recipeId) { dao.versionsOf(v.recipeId) }
+    val cost = Calc.cost(cings, null, com.briochelab.app.calc.ExtraCosts())
+    val perPiece = if (split == null || cost.materialTotal == null || split.whole == 0) null else cost.materialTotal / split.whole
+
     Page {
-        Text(r?.name ?: "Reçete", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Brown, modifier = Modifier.testTag("lab_title"))
-        Text((r?.code ?: "") + " · sürüm v" + v.versionNo + " · " + Util.date(v.createdAt), fontSize = 12.sp)
-        if (profile?.experimental != false) {
+        Text(r?.name ?: "Reçete", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Brown, modifier = Modifier.testTag("lab_title"))
+        Text((r?.code ?: "") + " · sürüm v" + v.versionNo + " · " + Util.date(v.createdAt), fontSize = 12.sp, color = Color(0xFF6B6B6B))
+        if (allVersions.size > 1) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                for (ov in allVersions.sortedBy { it.versionNo }) {
+                    Chip("v" + ov.versionNo, ov.id == versionId) { if (ov.id != versionId) nav.replace(Screen.LabRecipe(ov.id)) }
+                }
+            }
+        }
+        if (profile?.experimental != false && steps.isNotEmpty()) {
             Box(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(6.dp)).background(WarnTint).padding(horizontal = 8.dp, vertical = 3.dp)) {
                 Text("DENEYSEL · TEST EDİLMEDİ", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF6B4A00))
             }
         }
+        Spacer8()
         if (active != null) {
             Button(onClick = { nav.push(Screen.Production(active.id)) }, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("continue_run")) {
                 Text("Devam eden üretime dön", fontSize = 17.sp)
             }
-        } else {
+        } else if (steps.isNotEmpty()) {
             Button(
-                enabled = !starting && steps.isNotEmpty(),
+                enabled = !starting,
                 onClick = {
                     starting = true
                     scope.launch {
@@ -229,27 +165,31 @@ fun LabRecipeScreen(versionId: Long) {
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp).testTag("start_run")
-            ) { Text("Üretimi başlat (yeni deneme " + (r?.trialPrefix?.ifBlank { "BL" } ?: "BL") + "-…)", fontSize = 17.sp) }
-            if (steps.isEmpty()) Hint("Bu sürümde üretim protokolü yok.")
+            ) { Text("Üretimi başlat", fontSize = 17.sp) }
+            Hint("Yeni deneme kaydı açılır (" + (r?.trialPrefix?.ifBlank { "BL" } ?: "BL") + "-…). Ekran üretim boyunca açık kalır.")
+        } else {
+            Button(
+                onClick = { nav.push(Screen.NewExperiment(ExpDraft(versionId = versionId, planned = false))) },
+                modifier = Modifier.fillMaxWidth().height(56.dp).testTag("manual_exp")
+            ) { Text("Bu reçeteyle deneme kaydı aç", fontSize = 16.sp) }
+            Hint("Bu reçetede adım adım protokol yok; deneme kaydı elle tutulur.")
         }
 
-        SectionTitle("Özet")
-        CalcRow("Toplam hamur (formül)", Fmt.num(st.dough, 2) + " g", "Cila ve pişirme sonrası sürme hariç.")
-        CalcRow("Toplam un (%100)", Fmt.num(st.flour, 2) + " g", "Tangzhong ve poolish unu dahil; her gram bir kez sayılır.")
-        CalcRow(
-            "Adet", if (split == null) "—" else split.whole.toString() + " adet × " + Fmt.num(v.targetPieceG, 0) + " g",
-            if (split == null) null else "Teorik " + Fmt.num(split.theoretical, 2) + " · kalan " + Fmt.num(split.remnantG, 1) + " g" +
-                (if (v.lossPct == null) " · kase/bolme kaybı girilmedi (%0)" else "")
+        Spacer8()
+        val t = LabCalc.timeTotals(stepTimes(steps))
+        PillGrid(
+            buildList {
+                add("Adet" to (if (split == null) "—" else split.whole.toString() + " × " + Fmt.num(v.targetPieceG, 0) + " g"))
+                add("Toplam hamur" to (Fmt.num(st.dough, 0) + " g"))
+                add("Tereyağı / şeker" to (Fmt.pct(st.butterPct, 0) + " / " + Fmt.pct(st.sugarPct, 0)))
+                add("Yumurta" to Fmt.pct(st.eggPct, 0))
+                if (t.prevMax > 0) add("Önceki akşam" to LabCalc.minutesText(t.prevMin, t.prevMax))
+                if (steps.isNotEmpty()) add("Üretim günü" to LabCalc.minutesText(t.dayMin, t.dayMax))
+                add("Hammadde / adet" to (perPiece?.let { Fmt.tl(it) } ?: "—"))
+            }
         )
-        val pg = v.targetPieceG
-        if (pg != null) {
-            CalcRow("Beklenen pişmiş ağırlık", Fmt.num(pg * 0.88, 1) + "–" + Fmt.num(pg * 0.90, 1) + " g", "Tahmini %10–12 pişirme kaybıyla; kendi ölçümünle doğrula.")
-        }
-        CalcRow("Tereyağı / şeker / yumurta", Fmt.pct(st.butterPct, 1) + " / " + Fmt.pct(st.sugarPct, 1) + " / " + Fmt.pct(st.eggPct, 1))
-        CalcRow("Süt / tahmini etkin hidrasyon", Fmt.pct(st.milkPct, 1) + " / " + Fmt.pct(st.waterPct, 1), if (st.waterComplete) "Süt %87, yumurta %75, sarı %50, tereyağı %16 su varsayımıyla." else "Bazı malzemelerin su oranı bilinmiyor.")
-        if (steps.isNotEmpty()) CalcRow("Süre", timeText(steps))
 
-        SectionTitle("Malzemeler")
+        SectionTitle("Malzemeler (" + Fmt.num(st.flour, 0) + " g un)")
         val groups = ings.groupBy { it.component.ifBlank { "Hamur" } }
         for ((comp, list) in groups) {
             CardBox(tint = if (list.all { !it.inFormula }) Color(0xFFF4F4F4) else null) {
@@ -257,83 +197,103 @@ fun LabRecipeScreen(versionId: Long) {
                 for (i in list) {
                     BigIngredientRow(
                         i.name, i.grams, if (i.inFormula) Calc.bakerPercent(i.grams, st.flour) else null,
-                        if (!i.inFormula) "Formül dışı (maliyete dahil)" else if (i.category == com.briochelab.app.calc.Cat.EGG && i.name.contains("Tam")) "≈ " + Fmt.num(i.grams / 50.0, 1) + " orta yumurta (kabuksuz ≈50 g)" else null
+                        if (i.category == com.briochelab.app.calc.Cat.EGG && i.name.contains("Tam")) "≈ " + Fmt.num(i.grams / 50.0, 1) + " orta yumurta (kabuksuz ≈50 g)" else null
                     )
                 }
+                if (list.all { !it.inFormula }) Hint("Hamura girmez; maliyete dahildir.")
             }
+        }
+        Hint("Sağdaki yüzde, malzemenin una oranıdır (fırıncı yüzdesi).")
+
+        if (steps.isNotEmpty()) {
+            Collapsible("Adımlara göz at", steps.size.toString() + " adım · " + steps.map { it.stage }.distinct().size + " aşama", tag = "toggle_steps") {
+                for ((stage, list) in steps.groupBy { it.stage }) {
+                    Text(list.first().stageTitle.ifBlank { "Aşama $stage" }, fontWeight = FontWeight.Bold, color = Brown, modifier = Modifier.padding(top = 6.dp))
+                    for (s in list) {
+                        Text("• " + s.title + (if (s.timerMin != null) "  (" + LabCalc.minutesText(s.timerMin, s.timerMax) + ")" else "") +
+                            (if (s.optional) " · isteğe bağlı" else ""), fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+
+        Collapsible("Hamur hesapları", "Un, adet, pişmiş ağırlık, hidrasyon") {
+            CalcRow("Toplam un (%100)", Fmt.num(st.flour, 2) + " g", "Tangzhong ve poolish unu dahil; her gram bir kez sayılır.")
+            CalcRow("Toplam hamur", Fmt.num(st.dough, 2) + " g", "Cila ve sürmeler hariç.")
+            CalcRow(
+                "Adet", if (split == null) "—" else split.whole.toString() + " adet × " + Fmt.num(v.targetPieceG, 0) + " g",
+                if (split == null) null else "Teorik " + Fmt.num(split.theoretical, 2) + " · kalan " + Fmt.num(split.remnantG, 1) + " g" +
+                    (if (v.lossPct == null) " · kase kaybı girilmedi" else "")
+            )
+            val pg = v.targetPieceG
+            if (pg != null) CalcRow("Beklenen pişmiş ağırlık", Fmt.num(pg * 0.88, 1) + "–" + Fmt.num(pg * 0.90, 1) + " g", "Tahmini %10–12 pişirme kaybıyla; kendi ölçümünle doğrula.")
+            CalcRow("Süt / tahmini etkin hidrasyon", Fmt.pct(st.milkPct, 1) + " / " + Fmt.pct(st.waterPct, 1), if (st.waterComplete) "Süt %87, yumurta %75, sarı %50, tereyağı %16 su varsayımıyla." else "Bazı malzemelerin su oranı bilinmiyor.")
+        }
+
+        Collapsible("Maliyet", perPiece?.let { "Hammadde ≈ " + Fmt.tl(it) + " / adet" } ?: "Bazı fiyatlar eksik") {
+            val formulaCost = Calc.cost(cings.filter { it.inFormula }, null, com.briochelab.app.calc.ExtraCosts())
+            val surface = if (cost.materialTotal != null && formulaCost.materialTotal != null) cost.materialTotal - formulaCost.materialTotal else null
+            if (cost.materialTotal == null) Warn("Fiyatı bilinmeyen: " + cost.missingPrices.joinToString(", ") + ". Araçlar > Fiyat listesi.")
+            CalcRow("Bu partinin hammaddesi", Fmt.tl(cost.materialTotal), "Cila/sürme dahil. Bilinen kısım: " + Fmt.tl(cost.materialPartial))
+            CalcRow("1 adet (" + Fmt.num(v.targetPieceG, 0) + " g)", perPiece?.let { Fmt.tl(it) } ?: "—")
+            Text("Satış porsiyonu için (fireler dahil)", fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+            NumberEdit("Kase/bölme kaybı", handling, { handling = it }, suffix = "%", max = 50.0, stateKey = "h$versionId")
+            NumberEdit("Pişirme kaybı (ölçünce güncelle)", bakeLoss, { bakeLoss = it }, suffix = "%", max = 50.0, stateKey = "b$versionId")
+            NumberEdit("Üretim firesi", scrap, { scrap = it }, suffix = "%", max = 50.0, stateKey = "s$versionId")
+            val fc = formulaCost.materialTotal
+            if (fc != null) {
+                val perPieceSurface = if (surface != null && split != null && split.whole > 0) surface / split.whole else 0.0
+                for (portion in listOf(100.0, 110.0, 120.0)) {
+                    val pc = LabCalc.portionCost(fc, st.dough, portion, handling ?: 0.0, bakeLoss ?: 0.0, scrap ?: 0.0, perPieceSurface)
+                    if (pc != null) {
+                        CalcRow(
+                            Fmt.num(portion, 0) + " g hamurdan 1 ekmek", Fmt.tl(pc.sellableCost),
+                            "Pişmiş ≈ " + Fmt.num(pc.bakedG, 1) + " g · yalnızca hammadde, fireler dahil"
+                        )
+                    }
+                }
+            }
+            val used = ings.mapNotNull { priceMap[it.priceKey] }.distinctBy { it.key }
+            if (used.isNotEmpty()) {
+                Text("Kullanılan fiyatlar", fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+                for (pe in used) {
+                    Text("• " + pe.label + ": " + (if (pe.price == null) "—" else Fmt.num(pe.price, 2) + (if (pe.unit == "ADET") " TL/adet" else " TL/kg")) +
+                        " · " + pe.source + (if (pe.checkedAt != null) " · " + Util.date(pe.checkedAt) else ""), fontSize = 12.sp)
+                }
+                TextButton(onClick = { nav.push(Screen.Prices) }) { Text("Fiyatları güncelle") }
+            }
+            Hint("İşçilik ve enerji için: Araçlar > Hesaplayıcılar > Birim maliyet.")
         }
 
         val p = profile
         if (p != null) {
-            SectionTitle("Reçetenin amacı ve hedefi")
-            InfoLine("Geliştirme amacı", p.purpose)
-            InfoLine("Hedef doku ve aroma", p.targetTexture)
-            InfoLine("Kullanılan teknikler", p.techniques)
-            InfoLine("Beklenen avantajlar", p.advantages)
-            InfoLine("Olası riskler", p.risks)
-            InfoLine("Kanıt düzeyi", p.evidence)
+            Collapsible("Amaç, hedef ve riskler", "Neden bu reçete, neye dikkat") {
+                InfoLine("Geliştirme amacı", p.purpose)
+                InfoLine("Hedef doku ve aroma", p.targetTexture)
+                InfoLine("Kullanılan teknikler", p.techniques)
+                InfoLine("Beklenen avantajlar", p.advantages)
+                InfoLine("Olası riskler", p.risks)
+                InfoLine("Kanıt düzeyi", p.evidence)
+            }
         }
+        if (v.note.isNotBlank()) Hint("Sürüm notu: " + v.note)
 
-        SectionTitle("Üretim protokolü (" + steps.size + " adım)")
-        OutlinedButton(onClick = { showSteps = !showSteps }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (showSteps) "Adımları gizle" else "Adımları önizle")
-        }
-        if (showSteps) {
-            for ((stage, list) in steps.groupBy { it.stage }) {
-                Text("Aşama " + stage + " – " + list.first().stageTitle, fontWeight = FontWeight.Bold, color = Brown, modifier = Modifier.padding(top = 6.dp))
-                for (s in list) {
-                    Text("• " + s.title + (if (s.timerMin != null) "  (" + LabCalc.minutesText(s.timerMin, s.timerMax) + ")" else "") +
-                        (if (s.dayOffset < 0) " · önceki gün" else "") + (if (s.optional) " · isteğe bağlı" else ""), fontSize = 13.sp)
+        Collapsible("Bu sürümle yapılan denemeler", myExps.size.toString() + " deneme", initiallyOpen = myExps.isNotEmpty()) {
+            if (myExps.isEmpty()) Hint("Henüz yok.")
+            for (e in myExps) {
+                ClickableCard(onClick = { nav.push(Screen.ExperimentDetail(e.id)) }) {
+                    Text(expTitle(e), fontWeight = FontWeight.Bold)
+                    Text(Util.date(e.date) + " · " + Util.statusLabel(e.status), fontSize = 12.sp)
                 }
             }
         }
 
-        SectionTitle("Maliyet (bu parti, 500 g un)")
-        val cost = Calc.cost(cings, null, com.briochelab.app.calc.ExtraCosts())
-        val formulaCost = Calc.cost(cings.filter { it.inFormula }, null, com.briochelab.app.calc.ExtraCosts())
-        val surface = if (cost.materialTotal != null && formulaCost.materialTotal != null) cost.materialTotal - formulaCost.materialTotal else null
-        if (cost.materialTotal == null) Warn("Fiyatı bilinmeyen: " + cost.missingPrices.joinToString(", ") + ". Fiyat listesinden ekle.")
-        CalcRow("Partinin hammadde maliyeti", Fmt.tl(cost.materialTotal), "Cila/sürme dahil. Bilinen kısım: " + Fmt.tl(cost.materialPartial))
-        CalcRow("1 adet (" + Fmt.num(v.targetPieceG, 0) + " g)", if (split == null || cost.materialTotal == null || split.whole == 0) "—" else Fmt.tl(cost.materialTotal / split.whole))
-        NumberEdit("Kase/bölme kaybı", handling, { handling = it }, suffix = "%", max = 50.0, stateKey = "h$versionId")
-        NumberEdit("Pişirme kaybı (tahmin; ölçünce güncelle)", bakeLoss, { bakeLoss = it }, suffix = "%", max = 50.0, stateKey = "b$versionId")
-        NumberEdit("Üretim firesi", scrap, { scrap = it }, suffix = "%", max = 50.0, stateKey = "s$versionId")
-        val fc = formulaCost.materialTotal
-        if (fc != null) {
-            val perPieceSurface = if (surface != null && split != null && split.whole > 0) surface / split.whole else 0.0
-            for (portion in listOf(100.0, 110.0, 120.0)) {
-                val pc = LabCalc.portionCost(fc, st.dough, portion, handling ?: 0.0, bakeLoss ?: 0.0, scrap ?: 0.0, perPieceSurface)
-                if (pc != null) {
-                    CalcRow(
-                        Fmt.num(portion, 0) + " g hamur porsiyon", Fmt.tl(pc.sellableCost),
-                        "Hamur maliyeti " + Fmt.tl(pc.doughCost) + " · pişmiş ≈ " + Fmt.num(pc.bakedG, 1) + " g · fire dahil satılabilir adet başı (yalnızca hammadde)"
-                    )
-                }
-            }
+        Collapsible("Düzenle, yeni sürüm, kopyala", "Eski sürümler ve denemeleri değişmez", tag = "toggle_edit") {
+            OutlinedButton(onClick = { nav.push(Screen.VersionEdit(versionId)) }, modifier = Modifier.fillMaxWidth()) { Text("Malzemeleri düzenle") }
+            OutlinedButton(onClick = { r?.let { nav.push(Screen.RecipeDetail(it.id)) } }, modifier = Modifier.fillMaxWidth()) { Text("Reçete bilgisi, sürümler, yeni sürüm") }
+            OutlinedButton(onClick = { copyAsk = true }, modifier = Modifier.fillMaxWidth()) { Text("Yeni bir reçeteye kopyala") }
+            Hint("Denemesi yapılmış bir sürümün malzemesi değişmez; değişiklik için yeni sürüm aç (ör. süt tozusuz).")
         }
-        val used = ings.mapNotNull { priceMap[it.priceKey] }.distinctBy { it.key }
-        if (used.isNotEmpty()) {
-            Text("Kullanılan fiyatlar", fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
-            for (pe in used) {
-                Text("• " + pe.label + ": " + (if (pe.price == null) "—" else Fmt.num(pe.price, 2) + (if (pe.unit == "ADET") " TL/adet" else " TL/kg")) +
-                    " · " + pe.source + (if (pe.checkedAt != null) " · kontrol " + Util.date(pe.checkedAt) else " · tarih yok"), fontSize = 12.sp)
-            }
-            TextButton(onClick = { nav.push(Screen.Prices) }) { Text("Fiyatları güncelle") }
-        }
-        Hint("İşçilik ve enerji için: Hesaplayıcılar > Birim maliyet. Fiyatlar otomatik güncellenmez.")
-
-        SectionTitle("Bu sürümle yapılan denemeler (" + myExps.size + ")")
-        for (e in myExps) {
-            ClickableCard(onClick = { nav.push(Screen.ExperimentDetail(e.id)) }) {
-                Text(expTitle(e), fontWeight = FontWeight.Bold)
-                Text(Util.date(e.date) + " · " + Util.statusLabel(e.status), fontSize = 12.sp)
-            }
-        }
-
-        SectionTitle("Sürüm işlemleri")
-        OutlinedButton(onClick = { nav.push(Screen.VersionEdit(versionId)) }, modifier = Modifier.fillMaxWidth()) { Text("Malzemeleri / sürümü düzenle") }
-        OutlinedButton(onClick = { r?.let { nav.push(Screen.RecipeDetail(it.id)) } }, modifier = Modifier.fillMaxWidth()) { Text("Sürümler ve yeni sürüme kopyalama") }
-        OutlinedButton(onClick = { copyAsk = true }, modifier = Modifier.fillMaxWidth()) { Text("Bu sürümü yeni bir reçeteye kopyala") }
         Spacer8()
     }
 
