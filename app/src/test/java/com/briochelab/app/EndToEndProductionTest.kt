@@ -140,8 +140,13 @@ class EndToEndProductionTest {
     private fun shot(name: String) {
         rule.waitForIdle()
         try {
-            val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
-            FileOutputStream(File(shotDir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            // Robolectric (native grafik): pencere gorunumunu dogrudan bitmap'e ciz
+            scenario.onActivity { act ->
+                val v = act.window.decorView
+                val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+                v.draw(android.graphics.Canvas(bmp))
+                FileOutputStream(File(shotDir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
         } catch (e: Throwable) {
             log.append("ekran görüntüsü alınamadı: ").append(name).append(" ").append(e.message).append('\n')
         }
@@ -344,6 +349,7 @@ class EndToEndProductionTest {
             val t = runBlocking { dao.timersOnce(runId).last() }
             assertEquals(s.id, t.stepId)
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            rule.waitUntil(10_000) { am.nextAlarmClock != null }
             val next = am.nextAlarmClock
             assertNotNull("alarm kurulmalı: " + s.title, next)
             assertEquals(t.endsAt - AppClock.offsetMs, next!!.triggerTime)
@@ -363,6 +369,7 @@ class EndToEndProductionTest {
             node("timer_text_" + s.id).assertTextContains(expectText, substring = true)
             clickTag("timer_finish_" + s.id)
             waitDb { dao.timerOnce(t.id)?.stoppedAt != null }
+            rule.waitUntil(10_000) { shadowOf(am).scheduledAlarms.isEmpty() }
             assertTrue("alarm iptal edilmeli", shadowOf(am).scheduledAlarms.isEmpty())
             timed[s.id] = elapsed
             if (s.durationKey.isNotBlank()) waitTag("timer_last_" + s.id)
