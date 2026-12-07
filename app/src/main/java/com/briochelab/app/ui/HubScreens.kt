@@ -160,7 +160,7 @@ fun ProductionHubScreen() {
             }
         }
         Spacer8()
-        Hint("Protokolü olmayan bir reçeteyle elle kayıt tutmak için: Denemeler > Yeni deneme.")
+        Hint("Protokolü olmayan bir reçeteyle elle kayıt tutmak için: Denemeler > + Elle.")
     }
 }
 

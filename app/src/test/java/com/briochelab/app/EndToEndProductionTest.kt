@@ -256,6 +256,7 @@ class EndToEndProductionTest {
         rule.waitForIdle()
         clickTag("tab_Denemeler")
         waitTag("open_compare")
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("AK-001", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("07_denemeler")
         clickTag("open_compare")
         waitTag("cmp_exp_AK-001")
