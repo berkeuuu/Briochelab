@@ -240,6 +240,9 @@ class EndToEndProductionTest {
         clickTag("st_soft_0_9")
         fill("st_amb_24", "21"); fill("st_w_24", "79,6"); fill("st_h_24", "43"); fill("st_l_24", "31"); fill("st_f_24", "40")
         clickTag("st_soft_24_7")
+        shot("06a_0_24_48_giris")
+        rule.waitForIdle()
+        log.append("0/24/48 kayıtları: ").append(runBlocking { dao.dumpStaling() }).append('\n')
         waitDb { dao.dumpStaling().count { it.experimentId == expId && it.softness != null } == 2 }
         rule.onAllNodesWithText("%1,12", substring = true).fetchSemanticsNodes().let { assertTrue("24. saat ağırlık kaybı %1,12 görünmeli", it.isNotEmpty()) }
         shot("06_0_24_48_saat")
