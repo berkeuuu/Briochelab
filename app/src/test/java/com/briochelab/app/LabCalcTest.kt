@@ -52,7 +52,8 @@ class LabCalcTest {
         val price = mapOf(Cat.FLOUR to 40.0, Cat.MILK to 40.0, Cat.WATER to 0.0, Cat.SUGAR to 59.12, Cat.SALT to 20.0, Cat.YEAST to 400.0, Cat.BUTTER to 750.0, Cat.OTHER to 300.0)
         val l = Seeds.akali.ings.filter { it.inFormula }.map { CIng(it.name, it.cat, it.grams * 2, price = price[it.cat]) }
         val total = Calc.cost(l, null, ExtraCosts()).materialTotal!!
-        assertEquals(218.06, total, 0.01)
+        // Bagimsiz hesap: 40 + 23,2 + 9 + 5,912 + 0,36 + 4,6 + 135 = 218,072 (rapor sekeri 5,9 yuvarlayip 218,06 yazmis)
+        assertEquals(218.072, total, 1e-9)
         // 110 g porsiyon: 218,06 / 2019,5 * 110 = 11,88 TL (rapordaki deger)
         assertEquals(11.88, total / 2019.5 * 110.0, 0.005)
     }

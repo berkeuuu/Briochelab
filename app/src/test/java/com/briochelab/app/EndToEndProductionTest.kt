@@ -354,7 +354,7 @@ class EndToEndProductionTest {
             node("timer_text_" + s.id).assertTextContains(expectText, substring = true)
             clickTag("timer_finish_" + s.id)
             waitDb { dao.timerOnce(t.id)?.stoppedAt != null }
-            assertTrue("alarm iptal edilmeli", am.nextAlarmClock == null)
+            assertTrue("alarm iptal edilmeli", shadowOf(am).scheduledAlarms.isEmpty())
             timed[s.id] = elapsed
             if (s.durationKey.isNotBlank()) waitTag("timer_last_" + s.id)
             log.append("Zamanlayıcı ").append(s.title).append(": aralık ").append(LabCalc.minutesText(min, max)).append(", geçen ").append(elapsed).append(" dk\n")

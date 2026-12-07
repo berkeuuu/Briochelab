@@ -60,6 +60,17 @@ jobs:
         with:
           name: test-raporu
           path: app/build/reports/tests/testDebugUnitTest
+      - name: Ekran goruntulerini ve test sonuclarini ayri dala yukle
+        if: always()
+        run: |
+          mkdir -p app/build/screenshots
+          cp -r app/build/test-results/testDebugUnitTest app/build/screenshots/test-results 2>/dev/null || true
+          cd app/build/screenshots
+          git init -q
+          git checkout -q -b ci-ekran-goruntuleri
+          git -c user.name=ci -c user.email=ci@example.com add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "CI ${GITHUB_RUN_ID}"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-ekran-goruntuleri
       - name: Uctan uca test ekran goruntuleri
         if: always()
         uses: actions/upload-artifact@v4
