@@ -257,7 +257,7 @@ fun ProductionScreen(runId: Long) {
                     onClick = { go(stages[idx + 1]) },
                     colors = if (ok) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(containerColor = Color(0xFF9E8A74)),
                     modifier = Modifier.weight(1f).height(56.dp).testTag("next_stage")
-                ) { Text(if (ok) "Sonraki ▶" else "Sonraki (eksik var) ▶", fontSize = 15.sp) }
+                ) { Text(if (ok) "Sonraki ▶" else "Sonraki ⚠ ▶", fontSize = 16.sp, maxLines = 1) }
             } else {
                 Button(onClick = { askFinish = true }, modifier = Modifier.weight(1f).height(56.dp).testTag("finish_run")) {
                     Text("Üretimi bitir", fontSize = 16.sp)

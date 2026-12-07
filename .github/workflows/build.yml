@@ -26,6 +26,14 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - name: APK adini duzenle
         run: cp app/build/outputs/apk/debug/app-debug.apk BriocheLab.apk
+      - name: APK'yi ayri dala yukle (dal derlemeleri icin)
+        if: github.ref != 'refs/heads/main'
+        run: |
+          mkdir -p /tmp/apkdal && cp BriocheLab.apk /tmp/apkdal/ && cd /tmp/apkdal
+          git init -q && git checkout -q -b ci-apk
+          git -c user.name=ci -c user.email=ci@example.com add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "APK ${GITHUB_RUN_ID} ${GITHUB_SHA}"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-apk
       - uses: actions/upload-artifact@v4
         with:
           name: BriocheLab-APK

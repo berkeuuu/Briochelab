@@ -323,7 +323,9 @@ class EndToEndProductionTest {
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
-        rule.onNodeWithText("Reçetelerim").performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Reçetelerim").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Reçetelerim").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Eski brioche").fetchSemanticsNodes().isNotEmpty() }
         shot("08_recetelerim")
     }
