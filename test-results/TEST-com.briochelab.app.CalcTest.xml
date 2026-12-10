@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.briochelab.app.CalcTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-10T19:00:22" hostname="runnervm5g69j" time="0.097">
+  <properties/>
+  <testcase name="maliyetEksikFiyatSifirSayilmaz" classname="com.briochelab.app.CalcTest" time="0.02"/>
+  <testcase name="bilinmeyenSuOraniEksikIsaretlenir" classname="com.briochelab.app.CalcTest" time="0.003"/>
+  <testcase name="yedekGeriYuklemeKayitlariVeIliskileriKorur" classname="com.briochelab.app.CalcTest" time="0.02"/>
+  <testcase name="negatifVeGecersizGirdi" classname="com.briochelab.app.CalcTest" time="0.034"/>
+  <testcase name="bosOlcumSifirOlmaz" classname="com.briochelab.app.CalcTest" time="0.0"/>
+  <testcase name="gramajDegisinceYuzdeVeToplamGuncellenir" classname="com.briochelab.app.CalcTest" time="0.001"/>
+  <testcase name="dogrudanSuOrani" classname="com.briochelab.app.CalcTest" time="0.0"/>
+  <testcase name="unDegisinceDigerleriOrantili" classname="com.briochelab.app.CalcTest" time="0.0"/>
+  <testcase name="turkceSayiBicimi" classname="com.briochelab.app.CalcTest" time="0.003"/>
+  <testcase name="maliyetHesabi" classname="com.briochelab.app.CalcTest" time="0.0"/>
+  <testcase name="teorikParcaSayisi" classname="com.briochelab.app.CalcTest" time="0.001"/>
+  <testcase name="tahminiToplamSu" classname="com.briochelab.app.CalcTest" time="0.0"/>
+  <testcase name="sifirUnSifiraBolmeYapmaz" classname="com.briochelab.app.CalcTest" time="0.0"/>
+  <testcase name="hedefHamurOlcekleme" classname="com.briochelab.app.CalcTest" time="0.0"/>
+  <testcase name="bozukYedekHataVerir" classname="com.briochelab.app.CalcTest" time="0.001"/>
+  <testcase name="sekerYuzdesi" classname="com.briochelab.app.CalcTest" time="0.001"/>
+  <testcase name="fireIleParcaSayisi" classname="com.briochelab.app.CalcTest" time="0.0"/>
+  <testcase name="degisenParametrelerDogruBulunur" classname="com.briochelab.app.CalcTest" time="0.012"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

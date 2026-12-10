@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.briochelab.app.LabRecipeTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-10T19:00:45" hostname="runnervm5g69j" time="0.04">
+  <properties/>
+  <testcase name="toplamlarArastirmanin500gKarsiligi" classname="com.briochelab.app.LabRecipeTest" time="0.001"/>
+  <testcase name="etkinHidrasyonArastirmaylaUyumlu" classname="com.briochelab.app.LabRecipeTest" time="0.002"/>
+  <testcase name="pisirmeAdimlariArastirmaDegerleri" classname="com.briochelab.app.LabRecipeTest" time="0.001"/>
+  <testcase name="protokolSureleriBagimsizHesapla" classname="com.briochelab.app.LabRecipeTest" time="0.001"/>
+  <testcase name="adetHesabi" classname="com.briochelab.app.LabRecipeTest" time="0.001"/>
+  <testcase name="olcumAlanlariTanimli" classname="com.briochelab.app.LabRecipeTest" time="0.001"/>
+  <testcase name="herMalzemeBirAdimdaTartilir" classname="com.briochelab.app.LabRecipeTest" time="0.014"/>
+  <testcase name="asamalarSiraliBosluksuzVeAdli" classname="com.briochelab.app.LabRecipeTest" time="0.001"/>
+  <testcase name="firinciYuzdeleriArastirmaTablosuyla" classname="com.briochelab.app.LabRecipeTest" time="0.001"/>
+  <testcase name="tumYerTutucularCozulurVeTumMalzemelerKullanilir" classname="com.briochelab.app.LabRecipeTest" time="0.012"/>
+  <testcase name="tangzhongVePoolishOranlari" classname="com.briochelab.app.LabRecipeTest" time="0.0"/>
+  <testcase name="zamanlayicilarMetinleUyumlu" classname="com.briochelab.app.LabRecipeTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

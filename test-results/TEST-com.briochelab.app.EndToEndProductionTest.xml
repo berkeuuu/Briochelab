@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.briochelab.app.EndToEndProductionTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-10T19:00:22" hostname="runnervm5g69j" time="22.748">
+  <properties/>
+  <testcase name="akaliReceteBastanSonaUygulamaUzerinden" classname="com.briochelab.app.EndToEndProductionTest" time="22.748"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

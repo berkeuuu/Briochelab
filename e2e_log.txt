@@ -1,0 +1,50 @@
+Üretim başladı: run=1 deneme=2
+Tamamlandı: aşama 1 · Akşam malzemelerini tart
+Zamanlayıcı Poolish'i karıştır: aralık 60 dk, geçen 60.0 dk
+Tamamlandı: aşama 1 · Poolish'i karıştır
+Tamamlandı: aşama 1 · Tangzhong'u pişir (poolish beklerken)
+  (saniyelik tik testte gecikti; ekran yeniden çizilerek kontrol edildi)
+Zamanlayıcı Tangzhong'u soğut: aralık 30 dk – 60 dk, geçen 45.0 dk
+Tamamlandı: aşama 1 · Tangzhong'u soğut
+Zamanlayıcı İkisini de buzdolabına koy: aralık 12 sa – 16 sa, geçen 840.0 dk
+Tamamlandı: aşama 1 · İkisini de buzdolabına koy
+Tamamlandı: aşama 2 · Sabah hazırlığı ve tartım
+Tamamlandı: aşama 2 · Kuru malzemeleri karıştır
+Zamanlayıcı Poolish, tangzhong ve sütü ekle: aralık 4 dk, geçen 4.0 dk
+Tamamlandı: aşama 2 · Poolish, tangzhong ve sütü ekle
+Zamanlayıcı Tuzu ekle, orta hızda yoğur: aralık 4 dk – 6 dk, geçen 5.0 dk
+Tamamlandı: aşama 2 · Tuzu ekle, orta hızda yoğur
+Zamanlayıcı Tereyağını 3–4 seferde ekle: aralık 2 dk – 4 dk, geçen 3.0 dk
+Tamamlandı: aşama 2 · Tereyağını 3–4 seferde ekle
+Tamamlandı: aşama 2 · Pencere testi ve hamur sıcaklığı
+Zamanlayıcı Kaba al: aralık 30 dk, geçen 30.0 dk
+Tamamlandı: aşama 3 · Kaba al
+Zamanlayıcı Katla ve beklet: aralık 15 dk – 30 dk, geçen 22.5 dk
+Tamamlandı: aşama 3 · Katla ve beklet
+Atlandı (isteğe bağlı): Soğutma (isteğe bağlı)
+Tamamlandı: aşama 4 · Böl ve tart
+Zamanlayıcı Ön yuvarla ve dinlendir: aralık 10 dk – 15 dk, geçen 12.5 dk
+Tamamlandı: aşama 4 · Ön yuvarla ve dinlendir
+Tamamlandı: aşama 4 · Son yuvarlama ve tepsiye dizme
+Zamanlayıcı Son mayalandırma: aralık 70 dk – 100 dk, geçen 85.0 dk
+Tamamlandı: aşama 5 · Son mayalandırma
+Zamanlayıcı Fırını ısıt (mayalanma bitmeden): aralık 20 dk – 25 dk, geçen 22.5 dk
+Tamamlandı: aşama 5 · Fırını ısıt (mayalanma bitmeden)
+Tamamlandı: aşama 6 · Yüzeye süt-su sür (yumurta yok)
+Zamanlayıcı Pişir: aralık 12 dk – 14 dk, geçen 13.0 dk
+Tamamlandı: aşama 6 · Pişir
+Tamamlandı: aşama 6 · İç sıcaklığı ölç ve tart
+Tamamlandı: aşama 6 · Pişince tereyağı sür
+Zamanlayıcı Tel ızgarada soğut: aralık 30 dk – 45 dk, geçen 37.5 dk
+Tamamlandı: aşama 7 · Tel ızgarada soğut
+Tamamlandı: aşama 7 · Ölç ve 0/24/48 saat testine ayır
+Tamamlandı: aşama 7 · Kesim ve tost testi
+Tartım: 15 malzemenin hepsi adım kartlarında işaretlendi
+0/24/48 kayıtları: [StalingCheck(id=6, experimentId=2, hourMark=0, measuredAt=1797000042367, storage=PE poşet, oda sıcaklığı, ambientC=21.0, weightG=80.5, heightMm=44.0, loadedMm=30.0, afterMm=42.0, softness=9, visual=), StalingCheck(id=12, experimentId=2, hourMark=24, measuredAt=1797000042663, storage=PE poşet, oda sıcaklığı, ambientC=21.0, weightG=79.6, heightMm=43.0, loadedMm=31.0, afterMm=40.0, softness=7, visual=)]
+Süre kaydı Son mayalanma süresi: beklenen 85.0 dk, kaydedilen 85.0 dk
+Süre kaydı Poolish bekleme süresi: beklenen 840.0 dk, kaydedilen 840.0 dk
+Süre kaydı Pişirme süresi: beklenen 13.0 dk, kaydedilen 13.0 dk
+Süre kaydı Yoğurma süresi: beklenen 12.0 dk, kaydedilen 12.0 dk
+Süre kaydı Soğutma süresi: beklenen 37.5 dk, kaydedilen 37.5 dk
+Süre kaydı İlk fermantasyon süresi: beklenen 52.5 dk, kaydedilen 52.5 dk
+Uçtan uca test tamamlandı.
