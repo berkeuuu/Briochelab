@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.briochelab.app.MigrationTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-15T16:53:44" hostname="runnervm5g69j" time="0.598">
+  <properties/>
+  <testcase name="surum12KurulumunaV3EklenirDenemelerKorunur" classname="com.briochelab.app.MigrationTest" time="0.156"/>
+  <testcase name="yedekYeniTablolarlaGidipGelir" classname="com.briochelab.app.MigrationTest" time="0.218"/>
+  <testcase name="v1denV2yeVeriKaybiOlmadanGecer" classname="com.briochelab.app.MigrationTest" time="0.117"/>
+  <testcase name="eskiKurulumaSadeSurumEklenirEskiSurumDegismez" classname="com.briochelab.app.MigrationTest" time="0.107"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

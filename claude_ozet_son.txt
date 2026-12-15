@@ -1,0 +1,68 @@
+BriocheLab özeti (Claude için)
+Deneme: AK-001 · Akali tipi (deneysel) · sürüm v1
+Başlangıç: 15.12.2026 16:53 · Özet zamanı: 16.12.2026 12:26
+Durum: Aktif
+
+ÜRETİM (bitti)
+Aşama 7/7 · Soğutma ve test · tamamlanan adım 25/26
+Ölçülen süreler:
+  • Poolish'i karıştır: 60 dk · rehber 60 dk
+  • Tangzhong'u soğut: 45 dk · rehber 30 dk – 60 dk
+  • İkisini de buzdolabına koy: 840 dk · rehber 12 sa – 16 sa
+  • Poolish, tangzhong ve sütü ekle: 4 dk · rehber 4 dk
+  • Tuzu ekle, orta hızda yoğur: 5 dk · rehber 4 dk – 6 dk
+  • Tereyağını 3–4 seferde ekle: 3 dk · rehber 2 dk – 4 dk
+  • Kaba al: 30 dk · rehber 30 dk
+  • Katla ve beklet: 22,5 dk · rehber 15 dk – 30 dk
+  • Ön yuvarla ve dinlendir: 12,5 dk · rehber 10 dk – 15 dk
+  • Son mayalandırma: 77,5 dk · rehber 55 dk – 100 dk
+  • Fırını ısıt (mayalanma bitmeden): 22,5 dk · rehber 20 dk – 25 dk
+  • Pişir: 13 dk · rehber 12 dk – 14 dk
+  • Tel ızgarada soğut: 37,5 dk · rehber 30 dk – 45 dk
+
+ÖLÇÜMLER
+  • Ortam sıcaklığı: 22 °C
+  • Pişirme süresi: 13 dk
+  • Pişmiş ekmek ağırlığı: 80,4 g
+  • İlk fermantasyon süresi: 52,5 dk
+  • Fermantasyon sonu hacim artışı: 60 %
+  • Tereyağı ekleme aşaması: Gluten gelişince, 3 parça
+  • Soğutma süresi: 37,5 dk
+  • Çap: 10,2 cm
+  • Yoğurma sonu hamur sıcaklığı: 25,4 °C
+  • Kullanılan un markası: Tellioğlu kruvasan
+  • Un protein oranı (paketten): 13 %
+  • Yükseklik: 4,4 cm
+  • Ekmek iç sıcaklığı (merkez): 93 °C
+  • Yoğurma süresi: 12 dk
+  • Ölçülen gerçek fırın sıcaklığı: 176 °C
+  • Fırın ayar sıcaklığı: 178 °C
+  • Fırın tipi: Fanlı
+  • Ambalaj türü: PE poşet
+  • Gerçek parça gramajı (ortalama): 90 g
+  • Poolish bekleme süresi: 840 dk
+  • Son mayalanma süresi: 77,5 dk
+  • Hacim ve yüzey görünümü: 2,5 kat, sallanıyor
+  • Son mayalanma ortam sıcaklığı: 29 °C
+  • Yuvarlama yöntemi: Avuç içi, sıkı
+  • Saklama koşulları: Oda 21 °C
+  • Tepsi / kalıp düzeni: 2 tepsi 6+5
+  • Pişirme sonrası ağırlık (parça): 80,4 g
+  • Pişirme öncesi ağırlık (parça): 90,2 g
+
+PUANLAR (1–10)
+  Yumuşaklık 8 · Elastikiyet 7 · İç doku 8 · Lifli yapı 7 · Aroma 8 · Tereyağı tadı 9 · Tatlılık 6 · Kabuk rengi 7 · Kesilebilirlik 6 · Sos dayanımı 5
+
+0/24/48 SAAT TESTİ
+  • 0 s: ağırlık 80,5 g · yükseklik 44 mm · yumuşaklık 9/10 · PE poşet, oda sıcaklığı
+  • 24 s: ağırlık 79,6 g · yükseklik 43 mm · yumuşaklık 7/10 · PE poşet, oda sıcaklığı
+
+NOTLAR
+  • 16.12.2026 08:38 [Sabah hazırlığı ve tartım]: Tuz yanlışlıkla kuru malzemeyle girdi
+
+REÇETE (bu sürüm)
+  Tangzhong: Un (tangzhong) 25 g, Süt (tangzhong) 125 g
+  Poolish: Un (poolish) 50 g, Su (poolish) 50 g, Maya (poolish) 0,25 g
+  Ana hamur: Un (ana hamur) 425 g, Süt (ana hamur) 165 g, Yağsız süt tozu 15 g, Şeker 50 g, Tuz 9 g, Maya (ana hamur) 5,5 g, Tereyağı 90 g
+  Yüzey (formül dışı): Süt (yüzey) 10 g, Su (yüzey) 10 g, Tereyağı (pişince sürme) 25 g
+  Parça: 90 g

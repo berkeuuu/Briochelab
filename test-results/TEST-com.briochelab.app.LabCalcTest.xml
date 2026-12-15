@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.briochelab.app.LabCalcTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-15T16:53:44" hostname="runnervm5g69j" time="0.011">
+  <properties/>
+  <testcase name="oncelikPuani" classname="com.briochelab.app.LabCalcTest" time="0.002"/>
+  <testcase name="porsiyonMaliyeti" classname="com.briochelab.app.LabCalcTest" time="0.0"/>
+  <testcase name="sivisicakligiVeSurtunme" classname="com.briochelab.app.LabCalcTest" time="0.0"/>
+  <testcase name="formulDisiSatirHamuraKatilmazAmaMaliyeteKatilir" classname="com.briochelab.app.LabCalcTest" time="0.0"/>
+  <testcase name="alisverisToplamiElindekileriSaymaz" classname="com.briochelab.app.LabCalcTest" time="0.001"/>
+  <testcase name="bayatlamaOlcumleri" classname="com.briochelab.app.LabCalcTest" time="0.0"/>
+  <testcase name="sureMetni" classname="com.briochelab.app.LabCalcTest" time="0.001"/>
+  <testcase name="yerTutucuEksikseIsaretlenir" classname="com.briochelab.app.LabCalcTest" time="0.001"/>
+  <testcase name="fiyatListesiYedegi" classname="com.briochelab.app.LabCalcTest" time="0.0"/>
+  <testcase name="arastirmaMaliyetOrnegiTekrarlanir" classname="com.briochelab.app.LabCalcTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

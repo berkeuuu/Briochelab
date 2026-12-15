@@ -1,0 +1,29 @@
+BriocheLab özeti (Claude için)
+Deneme: AK-001 · Akali tipi (deneysel) · sürüm v1
+Başlangıç: 15.12.2026 16:53 · Özet zamanı: 16.12.2026 08:38
+Durum: Aktif
+
+ÜRETİM (devam ediyor)
+Aşama 2/7 · Hamur · tamamlanan adım 5/26
+Sıradaki adım: Sabah hazırlığı ve tartım
+  Hedef: Hamurun yoğurma sonu hedefi 24–26 °C
+  Kontrol: Ana hamur malzemeleri tartıldı; tereyağı bükülüyor ama yağlanmıyor
+Ölçülen süreler:
+  • Poolish'i karıştır: 60 dk · rehber 60 dk
+  • Tangzhong'u soğut: 45 dk · rehber 30 dk – 60 dk
+  • İkisini de buzdolabına koy: 840 dk · rehber 12 sa – 16 sa
+
+ÖLÇÜMLER
+  • Kullanılan un markası: Tellioğlu kruvasan
+  • Un protein oranı (paketten): 13 %
+  • Poolish bekleme süresi: 840 dk
+
+NOTLAR
+  • 16.12.2026 08:38 [Sabah hazırlığı ve tartım]: Tuz yanlışlıkla kuru malzemeyle girdi
+
+REÇETE (bu sürüm)
+  Tangzhong: Un (tangzhong) 25 g, Süt (tangzhong) 125 g
+  Poolish: Un (poolish) 50 g, Su (poolish) 50 g, Maya (poolish) 0,25 g
+  Ana hamur: Un (ana hamur) 425 g, Süt (ana hamur) 165 g, Yağsız süt tozu 15 g, Şeker 50 g, Tuz 9 g, Maya (ana hamur) 5,5 g, Tereyağı 90 g
+  Yüzey (formül dışı): Süt (yüzey) 10 g, Su (yüzey) 10 g, Tereyağı (pişince sürme) 25 g
+  Parça: 90 g
