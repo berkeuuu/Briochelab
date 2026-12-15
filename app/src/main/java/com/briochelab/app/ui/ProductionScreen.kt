@@ -221,6 +221,31 @@ fun ProductionScreen(runId: Long) {
             }
         }
 
+        if (noteAsk) {
+            var text by remember { mutableStateOf("") }
+            val curStep = steps.firstOrNull { it.stage == cur && ("step:" + it.id) !in done } ?: steps.lastOrNull { it.stage == cur }
+            Column(Modifier.fillMaxWidth().background(Color(0xFFFFF7EC)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Text("Not ekle · Aşama " + (stages.indexOf(cur) + 1) + (if (curStep != null) " · " + curStep.title else ""), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Brown)
+                TextEdit("Ne oldu? (ör. tuz kuru malzemeyle girdi)", "", { text = it }, modifier = Modifier.testTag("quick_note_text"), minLines = 2)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        noteAsk = false
+                        val e = eid
+                        val body = text.trim()
+                        if (e != null && body.isNotEmpty()) scope.launch {
+                            dao.insertNote(
+                                com.briochelab.app.data.ExperimentNote(
+                                    experimentId = e, stage = cur, title = curStep?.title ?: "",
+                                    tags = "üretim", body = body, createdAt = com.briochelab.app.data.AppClock.now()
+                                )
+                            )
+                        }
+                    }, modifier = Modifier.testTag("quick_note_save")) { Text("Kaydet") }
+                    OutlinedButton(onClick = { noteAsk = false }) { Text("Vazgeç") }
+                }
+                Hint("Not saatiyle birlikte denemeye kaydedilir; 'Claude'a gönder' özetinde de görünür.")
+            }
+        }
         // ------------------------------------------------------------ asama icerigi
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState(), enabled = true).padding(12.dp)) {
             val stSteps = steps.filter { it.stage == cur }
@@ -281,38 +306,6 @@ fun ProductionScreen(runId: Long) {
                 }
             }
         }
-    }
-
-    if (noteAsk) {
-        var text by remember { mutableStateOf("") }
-        val curStep = steps.firstOrNull { it.stage == cur && ("step:" + it.id) !in done } ?: steps.lastOrNull { it.stage == cur }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { noteAsk = false },
-            title = { Text("Not ekle") },
-            text = {
-                Column {
-                    Text("Aşama " + (stages.indexOf(cur) + 1) + (if (curStep != null) " · " + curStep.title else ""), fontSize = 13.sp, color = Color(0xFF6B6B6B))
-                    TextEdit("Ne oldu? (ör. tuz kuru malzemeyle girdi)", "", { text = it }, modifier = Modifier.testTag("quick_note_text"), minLines = 3)
-                    Hint("Not saatiyle birlikte denemeye kaydedilir; 'Claude'a gönder' özetinde de görünür.")
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    noteAsk = false
-                    val e = eid
-                    val body = text.trim()
-                    if (e != null && body.isNotEmpty()) scope.launch {
-                        dao.insertNote(
-                            com.briochelab.app.data.ExperimentNote(
-                                experimentId = e, stage = cur, title = curStep?.title ?: "",
-                                tags = "üretim", body = body, createdAt = com.briochelab.app.data.AppClock.now()
-                            )
-                        )
-                    }
-                }, modifier = Modifier.testTag("quick_note_save")) { Text("Kaydet") }
-            },
-            dismissButton = { TextButton(onClick = { noteAsk = false }) { Text("Vazgeç") } }
-        )
     }
 
     if (askFinish) {
