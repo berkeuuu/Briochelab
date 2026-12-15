@@ -46,12 +46,15 @@ Bu dosya, claude.ai'deki uzun bir sohbetin özetidir (Aralık 2026). Claude Code
 - **Kullanıcının ekipmanı:** stand mikser, prob termometre, fırın termometresi, 0,01 g kuyumcu terazisi, fanlı ev fırını.
 
 ## Uygulama
-- **Teknik yapı:** Kotlin, Jetpack Compose (Material3), Room 2.6.1 (KSP), minSdk 24, compileSdk 34. Sürüm 1.2.0 (versionCode 3).
+- **Teknik yapı:** Kotlin, Jetpack Compose (Material3), Room 2.6.1 (KSP), minSdk 24, compileSdk 34. Sürüm 1.3.0 (versionCode 4).
 - **Navigasyon:** 4 alt sekme: Reçeteler / Üretim / Denemeler / Araçlar (`ui/AppRoot.kt`, `ui/HubScreens.kt`).
 - **Reçete ekranı:** `ui/LabScreens.kt`. Ayrıntılar katlanır bölümlerde (`Collapsible`). Üstte sürümler arası geçiş düğmeleri (v1, v2) var.
 - **Üretim ekranı:** `ui/ProductionScreen.kt`.
   - Adım kartları katlanır; tamamlanmamış ilk adım açık gelir.
   - Zamanlayıcılar duvar saatine bağlı (`RunTimer` + AlarmManager); kaydedilen süreler denemeye yazılır.
+- **Claude'a gönder (1.3):** Üretim ekranı başlığında ve deneme ekranında. `data/ClaudeShare.kt` deneme ve üretim durumunu düz metin özet yapar, Android paylaş menüsünü açar. Kullanıcı bunu claude.ai sohbetine yapıştırır.
+- **Hızlı not (1.3):** Üretim başlığındaki "✎ Not"; `ExperimentNote` olarak aşama ve adım adıyla kaydedilir.
+- **Zamanlayıcı bildirimi (1.3):** Bildirimde adımın "Kontrol" metni var. Üst sınır için ikinci bir alarm kurulur (istek kodu + 500.000.000). Üst şerit üç durum gösterir: kontrol zamanına / KONTROL ZAMANI / ÜST SINIR AŞILDI.
 - **Deneme kayıtları:**
   - Kodlar AK-001 biçiminde.
   - Reçetenin o anki hali deneme içinde ayrıca saklanır (snapshot).
@@ -61,7 +64,7 @@ Bu dosya, claude.ai'deki uzun bir sohbetin özetidir (Aralık 2026). Claude Code
   - Room migration'ları yalnızca ekleme yapar (v1→v2).
   - Hazır reçete güncellemeleri mevcut kurulumlara **yeni sürüm** olarak eklenir (`Repo.upgradeSeedsToV2`, `Seeds.PREF_KEY_V2`). Eski sürüm, devam eden üretim ve denemeler değişmez.
   - Kullanıcı reçete adını değiştirdiyse ad korunur.
-  - Bir protokol değişikliği daha gerekirse aynı yöntemle ilerle: yeni bir pref anahtarı ve yeni bir sürüm.
+  - Bir protokol değişikliği daha gerekirse aynı yöntemle ilerle: yeni bir pref anahtarı, yeni bir sürüm notu ve `Seeds.CURRENT_NOTE`. `Repo.upgradeSeeds()`, eski kurulumlara en güncel protokolü tek bir yeni sürüm olarak ekler. Şu an v3 (1.3) geçerli.
 - **Tüm Room işlemleri:** `Repo.tx { }` (IO dispatcher) üzerinden yapılır.
 
 ## Derleme ve test (CI)
@@ -78,6 +81,16 @@ Bu dosya, claude.ai'deki uzun bir sohbetin özetidir (Aralık 2026). Claude Code
   - `MigrationTest`: veri korunması ve seed güncellemesi.
 - **Bilinen durum:** E2E testi bir kez Compose ölçüm sırasında takıldı (`MeasureAndLayoutDelegate`); yeniden çalıştırınca geçti.
 - **Kural:** Değişiklikten sonra E2E testi yeşil olmadan ve ekran görüntülerine bakılmadan iş bitti sayılmaz.
+
+## Deneme geçmişi
+- **AK-003 (14–15 Aralık 2026, Akali v2):**
+  - Poolish 12 saatte az kabarcıklıydı; oda sıcaklığında bekletildi.
+  - Tuz yanlışlıkla kuru malzemeyle girdi. Glüten geç gelişti, tuz adımında fazladan yoğuruldu.
+  - Tereyağı girince hamur duvara sıvandı. Sonunda tam pencere oldu, hamur 26 °C.
+  - Son mayalanmada hacim 2–3 kat oldu, parmak izi geri gelmedi; fazla mayalanmış olabilir. Fanlı 175 °C'de pişirildi.
+  - Sonuç: renk tam istenen gibi, form fena değil, yumuşaklık ve lezzet çok iyi. Sorun: ısırınca ağızda hamurlaşma.
+  - Olası sebepler: az pişme (iç sıcaklık doğrulanacak), tangzhong ve yüksek nem, fazla mayalanma. Kullanıcının uygulamaya girdiği iç sıcaklık ve süreler henüz incelenmedi.
+- **v3 metinleri bu deneyimden yazıldı.** Son mayalanma alarmı 55. dakikada çalar, hedef 2–2,5 kat.
 
 ## Sıradaki işler
 - Kullanıcı ilk Akali denemesini (AK-001) yapacak. Sonuçlar ve puanlar gelince bir sonraki değişkene karar verilecek. Uygulamada "sonraki parametre" önerileri var.
