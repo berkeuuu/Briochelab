@@ -89,11 +89,24 @@ Bu dosya, claude.ai'deki uzun bir sohbetin özetidir (Aralık 2026). Claude Code
   - Tereyağı girince hamur duvara sıvandı. Sonunda tam pencere oldu, hamur 26 °C.
   - Son mayalanmada hacim 2–3 kat oldu, parmak izi geri gelmedi; fazla mayalanmış olabilir. Fanlı 175 °C'de pişirildi.
   - Sonuç: renk tam istenen gibi, form fena değil, yumuşaklık ve lezzet çok iyi. Sorun: ısırınca ağızda hamurlaşma.
-  - Olası sebepler: az pişme (iç sıcaklık doğrulanacak), tangzhong ve yüksek nem, fazla mayalanma. Kullanıcının uygulamaya girdiği iç sıcaklık ve süreler henüz incelenmedi.
+  - Uygulama verisi (15.12 özeti):
+    - Ölçümler: iç sıcaklık **96,8 °C**; pişirme fanlı 175 °C (ölçülen 175) 13,7 dk; parça 90 g → pişince 82 g (pişirme kaybı ≈ %8,9).
+    - Ekmekler **kalıpta** pişirildi.
+    - Süreler: son mayalanma **98 dk**; ilk mayalanma 65,6 dk (%50 kabarma); toplam yoğurma **30,8 dk** (tuz 11,1, tereyağı 15,5); ön ısıtma yalnızca 13,1 dk; soğuma 64,7 dk; poolish 862,5 dk; ortam 25,3 °C.
+  - **Değerlendirme:**
+    - Az pişme elendi (iç sıcaklık 96,8 °C).
+    - En güçlü aday fazla mayalanma: 98 dk, parmak izi geri gelmedi.
+    - Kalıp ve tangzhong nemi tutuyor; düşük pişirme kaybı bunu destekliyor.
+    - Uzun yoğurma ikincil bir şüphe.
+  - **Sonraki deneme (AK-004), aynı reçete ve aynı kalıplarla:**
+    - Son mayalanma 55. dakikadan itibaren parmak testiyle bitirilecek (hedef 2–2,5 kat).
+    - Fırın tam 20–25 dk ısıtılacak.
+    - Tuz doğru yerde girecek (yoğurma kısalır).
+    - Hamurlaşma sürerse bir sonraki değişken: tangzhong 25 g → 15 g un.
 - **v3 metinleri bu deneyimden yazıldı.** Son mayalanma alarmı 55. dakikada çalar, hedef 2–2,5 kat.
 
 ## Sıradaki işler
-- Kullanıcı ilk Akali denemesini (AK-001) yapacak. Sonuçlar ve puanlar gelince bir sonraki değişkene karar verilecek. Uygulamada "sonraki parametre" önerileri var.
+- Sıradaki: AK-004 (yukarıdaki plan). Sonuçlar ve puanlar gelince bir sonraki değişkene karar verilecek. Uygulamada "sonraki parametre" önerileri var.
 - Tellioğlu'nun cevabını değerlendir; gerekirse başka un seçenekleri araştır.
 - **Fikir (yapılmadı):** "Saat kaçta hazır olsun?" diye sorup geriye doğru zaman planı çıkaran bir özellik (BakePlanner benzeri).
 - Üretim oturumları ve zamanlayıcılar JSON yedeğe dahil değil. Denemeler, reçeteler ve fiyatlar dahil.
