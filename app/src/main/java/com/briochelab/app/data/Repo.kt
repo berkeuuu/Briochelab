@@ -60,28 +60,29 @@ class Repo(private val ctx: Context, val db: AppDb) {
         val prefs = ctx.getSharedPreferences("briochelab", Context.MODE_PRIVATE)
         if (!prefs.getBoolean(Seeds.PREF_KEY, false)) {
             installMissingSeeds()
-            prefs.edit().putBoolean(Seeds.PREF_KEY, true).putBoolean(Seeds.PREF_KEY_V2, true).apply()
-        } else if (!prefs.getBoolean(Seeds.PREF_KEY_V2, false)) {
-            upgradeSeedsToV2()
-            prefs.edit().putBoolean(Seeds.PREF_KEY_V2, true).apply()
+            prefs.edit().putBoolean(Seeds.PREF_KEY, true).putBoolean(Seeds.PREF_KEY_V2, true).putBoolean(Seeds.PREF_KEY_V3, true).apply()
+        } else if (!prefs.getBoolean(Seeds.PREF_KEY_V2, false) || !prefs.getBoolean(Seeds.PREF_KEY_V3, false)) {
+            // 1.1 veya 1.2'den gelen kurulum: en guncel protokol tek bir yeni surum olarak eklenir.
+            upgradeSeeds()
+            prefs.edit().putBoolean(Seeds.PREF_KEY_V2, true).putBoolean(Seeds.PREF_KEY_V3, true).apply()
         }
     }
 
     /**
-     * Onceki surumden gelen kurulumlar icin: her Ar-Ge recetesine sadelestirilmis protokolle YENI bir surum ekler.
-     * Eski surumler, adimlari, devam eden uretimler ve denemeler aynen kalir. Kullanici reçeteyi sildiyse eklenmez.
+     * Onceki surumlerden gelen kurulumlar icin: her Ar-Ge recetesine en guncel protokolle YENI bir surum ekler.
+     * Eski surumler, adimlari, devam eden uretimler ve denemeler aynen kalir. Kullanici receteyi sildiyse eklenmez.
      * Recete adi yalnizca kullanici degistirmediyse yeni ada gecer. Eklenen surum sayisini dondurur.
      */
-    suspend fun upgradeSeedsToV2(): Int {
+    suspend fun upgradeSeeds(): Int {
         var n = 0
         for (sr in Seeds.all) {
             val r = dao.recipeByCode(sr.code) ?: continue
             val versions = dao.versionsOfOnce(r.id)
-            if (versions.any { it.note == Seeds.V2_NOTE }) continue
+            if (versions.any { it.note == Seeds.CURRENT_NOTE }) continue
             val parent = versions.maxByOrNull { it.versionNo }
             tx {
                 if (r.name == Seeds.oldNames[sr.code]) dao.updateRecipe(r.copy(name = sr.name, description = sr.description))
-                addSeedVersion(sr, r.id, (parent?.versionNo ?: 0) + 1, parent?.id, Seeds.V2_NOTE)
+                addSeedVersion(sr, r.id, (parent?.versionNo ?: 0) + 1, parent?.id, Seeds.CURRENT_NOTE)
             }
             n++
         }
@@ -526,6 +527,6 @@ class Repo(private val ctx: Context, val db: AppDb) {
     }
 
     companion object {
-        const val APP_VERSION = "1.2.0"
+        const val APP_VERSION = "1.3.0"
     }
 }

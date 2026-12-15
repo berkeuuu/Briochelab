@@ -197,6 +197,29 @@ class EndToEndProductionTest {
         val stages = steps.map { it.stage }.distinct().sorted()
         for (stage in stages) {
             node("stage_title").assertTextContains("Aşama $stage/", substring = true)
+            if (stage == 2) {
+                // Hizli not ve "Claude'a gonder"
+                clickTag("quick_note")
+                waitTag("quick_note_text")
+                node("quick_note_text").performTextReplacement("Tuz yanlışlıkla kuru malzemeyle girdi")
+                rule.waitForIdle()
+                clickTag("quick_note_save")
+                waitDb { dao.notesOnce(expId).any { it.body.contains("Tuz yanlışlıkla") && it.stage == 2 } }
+                log.append("Hızlı not kaydedildi (aşama 2)\n")
+                clickTag("share_claude")
+                var shared: android.content.Intent? = null
+                rule.waitUntil(10_000) {
+                    scenario.onActivity { a -> if (shared == null) shared = shadowOf(a).nextStartedActivity }
+                    shared != null
+                }
+                val inner = shared!!.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
+                val text = inner.getStringExtra(android.content.Intent.EXTRA_TEXT)!!
+                assertTrue("özet deneme kodunu içermeli", text.contains("AK-001"))
+                assertTrue("özet aşamayı göstermeli", text.contains("Aşama 2/7"))
+                assertTrue("özet notu içermeli", text.contains("Tuz yanlışlıkla"))
+                assertTrue("özet poolish süresini içermeli", text.contains("Ölçülen süreler"))
+                File(shotDir, "claude_ozet_uretim.txt").writeText(text)
+            }
             for (s in steps.filter { it.stage == stage }) {
                 runStep(s, ings, version, run.id, expId, timedElapsed)
             }
@@ -247,6 +270,11 @@ class EndToEndProductionTest {
         waitDb { dao.dumpStaling().count { it.experimentId == expId && it.softness != null } == 2 }
         rule.onAllNodesWithText("%1,12", substring = true).fetchSemanticsNodes().let { assertTrue("24. saat ağırlık kaybı %1,12 görünmeli", it.isNotEmpty()) }
         shot("06_0_24_48_saat")
+        val finalSummary = runBlocking { com.briochelab.app.data.ClaudeShare.experimentSummary(com.briochelab.app.data.Repo(ctx, AppDb.get(ctx)), expId) }
+        for (part in listOf("AK-001", "(bitti)", "Ölçülen süreler", "ÖLÇÜMLER", "PUANLAR", "0/24/48 SAAT", "NOTLAR", "REÇETE")) {
+            assertTrue("son özet '$part' içermeli", finalSummary.contains(part))
+        }
+        File(shotDir, "claude_ozet_son.txt").writeText(finalSummary)
 
         // ---------------------------------------------------------------- 7. Karsilastirma
         // Yigin: Receteler > Recete > Deneme. Iki kez geri -> Receteler sekmesi
@@ -388,6 +416,11 @@ class EndToEndProductionTest {
             val next = am.nextAlarmClock
             assertNotNull("alarm kurulmalı: " + s.title, next)
             assertEquals(t.endsAt - AppClock.offsetMs, next!!.triggerTime)
+            // Ust sinir icin ikinci alarm
+            if (max > min) {
+                rule.waitUntil(10_000) { shadowOf(am).scheduledAlarms.size == 2 }
+                assertTrue("üst sınır alarmı kurulmalı", shadowOf(am).scheduledAlarms.any { it.triggerAtTime == t.maxEndsAt - AppClock.offsetMs })
+            }
             val elapsed = if (max > min) (min + max) / 2.0 else min.toDouble()
             AppClock.offsetMs += (elapsed * 60_000).toLong()
             tick()
