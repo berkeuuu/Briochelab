@@ -61,6 +61,13 @@ object Seeds {
     const val PREF_KEY_V2 = "arge_seed_v2"
     const val V2_NOTE = "Sadeleştirilmiş protokol (uygulama 1.2): akşam/sabah ayrımı, adım içinde tartım listesi, fırın ısıtma mayalanmanın içinde, iki tepsi pişirme notu. Gramajlar v1 ile aynı; Akali'ye yüzey için 10 g süt + 10 g su eklendi."
 
+    /** v1.3: AK-003 deneyiminden gelen netlestirmeler. Mevcut kurulumlara yine yeni surum olarak eklenir. */
+    const val PREF_KEY_V3 = "arge_seed_v3"
+    const val V3_NOTE = "Protokol netleştirmeleri (uygulama 1.3, AK-003 deneyimi): poolish seviyesi ve hazır olma belirtileri, tuz erken girerse ne yapılır, tereyağı ekleme ve toparlanmayan hamur, pencere testi nasıl yapılır, son mayalanma alarmı 55. dakikada + parmak testi (hedef 2–2,5 kat), iç sıcaklık 92 °C altıysa fırına geri. Gramajlar değişmedi."
+
+    /** En guncel hazir protokolun surum notu. */
+    const val CURRENT_NOTE = V3_NOTE
+
     /** v1 adlari: kullanici adini degistirmediyse yeni ada gecilir. */
     val oldNames: Map<String, String> = mapOf(
         "R-AK" to "AKALI – deneysel (500 g un)",
@@ -160,10 +167,10 @@ object Seeds {
         ),
         SeedStep(
             1, "İkisini de buzdolabına koy",
-            body = "Poolish'in oda sıcaklığındaki bekleme süresi dolunca poolish'i ve tangzhong'u kapalı olarak buzdolabına (≈4 °C) koy. Yarın hamura kadar orada kalırlar.",
+            body = "Poolish'in oda sıcaklığındaki bekleme süresi dolunca poolish'in seviyesini kabın dışına kalemle çiz. Sonra poolish'i ve tangzhong'u kapalı olarak buzdolabına (≈4 °C) koy. Yarın hamura kadar orada kalırlar.",
             params = "≈4 °C",
-            check = "Sabah: poolish kabarcıklı ve hafif kubbeli; keskin ekşi koku yok",
-            warning = "Poolish 16 saati çok geçerse ekşiliği artar. Tangzhong en fazla 24 saat saklanır.",
+            check = "Poolish: çizginin belirgin üstüne kabarmış, yüzey baştan sona kabarcıklı, ortası hafif kubbeli; kaşıkla kaldırınca lifli ve havalı; hafif bira/yoğurt kokusu. Tangzhong: ekşi koku ve küf yok, jöle kıvamında (üstte birkaç damla su normal).",
+            warning = "Az kabarcık varsa dolapta bekletme: kapalı kapta oda sıcaklığında (24–28 °C) beklet, yarım saatte bir bak; kabarcıklanınca kullan. Ortası çökmüş ve kenarda seviyenin üstünde iz kalmışsa tepe noktasını geçmiştir; yine kullan ama not et. 16 saati çok geçerse ekşilik artar. Tangzhong en fazla 24 saat saklanır.",
             tMin = 720, tMax = 960, tLabel = "Buzdolabında", durKey = "poolishMin", day = -1
         )
     )
@@ -196,20 +203,21 @@ object Seeds {
             stage, "Tuzu ekle, orta hızda yoğur",
             body = "{g:Tuz} g tuzu ekle; orta hıza çık ve yoğur.",
             params = "Orta hız · $saltMin–$saltMax dk",
-            check = "Hamur kazandan ayrılmaya başladı; ince zar oluşuyor ama kolay yırtılıyor",
+            check = "Hamur kazandan ayrılmaya başladı; ince zar oluşuyor ama kolay yırtılıyor (bu aşamada tam pencere beklenmez). Zar hiç oluşmuyorsa, kalın ve pütürlüyse 2–3 dakika daha yoğur; en fazla 5 dakika ekle.",
+            warning = "Tuz yanlışlıkla kuru malzemeyle girdiyse sorun değil: burada tuz koyma, sadece yoğur. Glüten biraz geç gelişir; süreye değil kontrole bak. Kazanın dibi yoğrulmuyorsa ara ara durdurup kenarları spatulayla sıyır.",
             tMin = saltMin, tMax = saltMax, tLabel = "Orta hız", durKey = "kneadMin", day = day
         ),
         SeedStep(
             stage, "Tereyağını 3–4 seferde ekle",
-            body = "{g:Tereyağı} g tereyağını 3–4 seferde ekle. Her seferde önce düşük hızda yedir, sonra orta hızda hamur yeniden kazandan ayrılana kadar çalıştır. Zamanlayıcıyı her sefer için yeniden başlat; süreler toplanıp kaydedilir.",
-            params = "Her seferden sonra orta hızda 2–4 dk",
+            body = "{g:Tereyağı} g tereyağını 3–4 seferde ekle. Her seferde zamanlayıcıyı tereyağını koyunca başlat (düşük hızda yedirme süresi dahil): önce düşük hızda tereyağı görünmez olana kadar (yaklaşık 1 dakika), sonra orta hızda hamur yeniden kazandan ayrılana kadar çalıştır. Hamur bir önceki parçayı tamamen yutmadan yenisini ekleme. Süreler toplanıp kaydedilir.",
+            params = "Sefer başına 2–4 dk (rehber)",
             check = "Hamur parlak ve kazandan temiz ayrılıyor",
-            warning = "Hamur " + com.briochelab.app.calc.Fmt.num(hot, 0) + " °C'yi geçerse tereyağı erir: kazanı 10 dakika buzdolabına al, sonra devam et.",
+            warning = "Tereyağı girince hamurun bir süre dağılıp duvara sıvanması normaldir. Toparlanmıyorsa mikseri durdur, sıcaklığı ölç: " + com.briochelab.app.calc.Fmt.num(hot, 0) + " °C'nin üstündeyse kazanı 10–15 dakika buzdolabına al; altındaysa duvarları spatulayla sıyırıp devam et. Un ekleme. Kalan tereyağı yumuşadıysa birkaç dakika buzdolabına koy.",
             tMin = 2, tMax = 4, tLabel = "Orta hız (sefer başına)", durKey = "kneadMin", day = day
         ),
         SeedStep(
             stage, "Pencere testi ve hamur sıcaklığı",
-            body = "Ceviz büyüklüğünde hamuru parmaklarınla yavaşça ger: yırtılmadan ışık geçiren ince bir zar olmalı. Olmuyorsa 1–2 dakika daha yoğur. Sonra termometreyi hamurun ortasına sokup sıcaklığı kaydet.",
+            body = "Ceviz büyüklüğünde bir parça al, parmaklarını hafifçe yağla. İki elinle yavaşça, döndürerek her yönden ger; hızlı çekme. Işığa tut: yırtılmadan incelen, parmaklarının gölgesini gösteren bir zar olmalı. Olmuyorsa 1–2 dakika daha yoğur. Sonra termometreyi hamurun ortasına sokup sıcaklığı kaydet. Pencere tamsa yoğurmayı bırak; fazlası yalnızca hamuru ısıtır.",
             params = "Hedef hamur sıcaklığı $tempTarget",
             check = "Tam pencere + $tempTarget",
             warning = "Hedefin üstündeyse hamuru 15–20 dakika buzdolabına al; sonraki partide sütü daha soğuk kullan. Altındaysa ilk mayalanma biraz uzar.",
@@ -224,7 +232,7 @@ object Seeds {
             body = "Hamuru toparla, hafif yağlanmış kaba koy, kapağını kapat. Hamurun seviyesini kabın dışına kalemle işaretle.",
             params = "Ortam 24–26 °C",
             check = "Kap kapalı, seviye işaretli",
-            warning = "Mutfak soğuksa kabı kapalı fırına koy ve yalnız lambasını yak; fırın termometresiyle 30 °C'yi geçmediğini kontrol et.",
+            warning = "Mutfak soğuksa kabı kapalı fırına koy ve yalnız lambasını yak; fırın termometresiyle 30 °C'yi geçmediğini kontrol et. Hamur 26 °C ve üstünde çıktıysa kabı tezgahta bırak.",
             tMin = 30, tMax = 30, tLabel = "Katlamaya kadar", durKey = "bulkMin"
         ),
         SeedStep(
@@ -268,16 +276,16 @@ object Seeds {
     private fun proofSteps(stage: Int, temp: String, min: Int, max: Int, extra: String, ovenParams: String) = listOf(
         SeedStep(
             stage, "Son mayalandırma",
-            body = "Tepsileri kapalı fırına koy: fırın kapalı, yalnız lambası açık; alt rafa bir kap kaynar su koy. Ekmeklerin üstünü yağlanmış streçle gevşekçe ört.$extra",
+            body = "Tepsileri kapalı fırına koy: fırın kapalı, yalnız lambası açık; alt rafa bir kap kaynar su koy. Ekmeklerin üstünü yağlanmış streçle gevşekçe ört.$extra Zamanlayıcı rehberdir: alarmdan sonra 10 dakikada bir parmak testi yap.",
             params = "$temp · %75–80 nem",
-            check = "Hacim 2,5–3 katı; parmakla hafif bastırınca iz yavaşça geri doluyor",
-            warning = "30 °C'nin üstünde tereyağı hamurdan sızar; fırın termometresiyle kontrol et. Üstü açık kalırsa yüzey kurur, pişerken çatlar.",
+            check = "Hacim 2–2,5 katı; parmakla hafif bastırınca iz yavaşça ve yarısına kadar geri doluyor. İz hızla geri geliyorsa bekle; hiç geri gelmiyorsa mayalanma tamam ya da geçmiş: hemen pişir.",
+            warning = "30 °C'nin üstünde tereyağı hamurdan sızar; fırın termometresiyle kontrol et. Üstü açık kalırsa yüzey kurur, pişerken çatlar. Fazla mayalandıysa: ekmekleri serin yere al, fırını hemen ısıt, yüzeye sürmeyi çok nazik yap ya da atla, tepsiyi sarsma.",
             expected = "Hafifçe sallanan, dolgun ekmekler.",
             tMin = min, tMax = max, tLabel = "Son mayalanma", durKey = "proofMin", measure = "proofTemp,proofNote"
         ),
         SeedStep(
             stage, "Fırını ısıt (mayalanma bitmeden)",
-            body = "Mayalanmanın bitmesine yaklaşık 25 dk kala ekmekleri örtülü halde fırından çıkar, su kabını da al ve fırını ısıtmaya başla. Fırın termometresiyle gerçek sıcaklığı kontrol et.",
+            body = "Fırının ısınması 20–25 dk sürer. Parmak testinde iz hâlâ hızlı geri gelirken (yani bitmeye yaklaşık 25 dk kala) ekmekleri örtülü halde fırından çıkar, su kabını da al ve fırını ısıtmaya başla. Fırın termometresiyle gerçek sıcaklığı kontrol et.",
             params = ovenParams,
             check = "Fırın termometresi hedefi gösteriyor",
             tMin = 20, tMax = 25, tLabel = "Ön ısıtma", parallel = true, measure = "ovenType,ovenSetC,ovenMeasC"
@@ -286,7 +294,7 @@ object Seeds {
 
     private fun bakeStep(stage: Int, params: String, min: Int, max: Int, check: String, expected: String, warning: String) = SeedStep(
         stage, "Pişir",
-        body = "Fanlı fırında iki tepsiyi aynı anda pişirebilirsin; sürenin yarısında tepsilerin rafını ve yönünü değiştir. Alt-üst ısıtmada tek tepsiyi orta rafta pişir; ikinci tepsi sırasını beklerken örtülü olarak serin bir yerde dursun.",
+        body = "Fanlı fırında iki tepsiyi aynı anda pişirebilirsin (2. ve 4. raf); ilk 7 dakika kapağı açma, sonra tepsilerin rafını ve yönünü değiştir. Alt-üst ısıtmada tek tepsiyi orta rafta pişir; ikinci tepsi sırasını beklerken örtülü olarak serin bir yerde dursun. Renk tek başına yetmez: çıkarmadan önce iç sıcaklığa bak.",
         params = params,
         check = check,
         expected = expected,
@@ -296,10 +304,10 @@ object Seeds {
 
     private fun internalStep(stage: Int) = SeedStep(
         stage, "İç sıcaklığı ölç ve tart",
-        body = "Tepsiyi çıkar. Termometreyi önceden tarttığın ekmeğin yanından ortasına sok, sonra aynı ekmeği yeniden tart.",
+        body = "Tepsiyi çıkar. Termometreyi önceden tarttığın ekmeğin yanından tam ortasına sok, sonra aynı ekmeği yeniden tart. 92 °C'nin altındaysa ekmekleri fırına geri koy, 2 dakika daha pişir ve tekrar ölç.",
         params = "Hedef 92–94 °C",
         check = "İç sıcaklık 92–94 °C",
-        warning = "90 °C'nin altı hamurumsu iç ve çökme demektir: bir sonraki tepside 1–2 dakika uzat. 96 °C'nin üstü gereksiz kurutur.",
+        warning = "92 °C'nin altı ağızda hamurlaşan iç ve çökme demektir. Isırınca hamurlaşma hissedersen önce bu ölçüme bak. 96 °C'nin üstü gereksiz kurutur.",
         measure = "internalTemp,weightAfter"
     )
 
@@ -336,7 +344,7 @@ object Seeds {
         pieceG = 90.0,
         flourType = "Kruvasan/viennoiserie unu (hedef: protein %12,5–13,5, W 300–340, düşme sayısı 280–350 sn)",
         mixMethod = "Stand mikser: düşük hız 4 dk, tuz, orta hız 4–6 dk; tereyağı 3–4 seferde; tam pencere. Hamur 24–26 °C.",
-        fermentMethod = "Poolish %10 (önceki akşam, 1 sa oda + 12–16 sa 4 °C). Tangzhong %5 (1:5 süt). İlk mayalanma 24–26 °C 45–60 dk, 30. dk katlama. Son mayalanma 28–30 °C, %75–80 nem, 70–100 dk.",
+        fermentMethod = "Poolish %10 (önceki akşam, 1 sa oda + 12–16 sa 4 °C). Tangzhong %5 (1:5 süt). İlk mayalanma 24–26 °C 45–60 dk, 30. dk katlama. Son mayalanma 28–30 °C, %75–80 nem, 55–100 dk (alarmdan sonra 10 dakikada bir parmak testi).",
         bakeMethod = "Yumurta yok; çok ince süt-su sürme. Fanlı 175–180 °C 12–14 dk (alt-üst 190–200 °C 13–15 dk). İç 92–94 °C. Çıkınca eritilmiş tereyağı.",
         stages = stagesPreferment,
         profile = RecipeProfile(
@@ -378,7 +386,7 @@ object Seeds {
             )
             addAll(bulkSteps())
             addAll(shapeSteps(4, 10, 15, ""))
-            addAll(proofSteps(5, "28–30 °C", 70, 100, "", "Fanlı 175–180 °C · Alt-üst 190–200 °C"))
+            addAll(proofSteps(5, "28–30 °C", 55, 100, "", "Fanlı 175–180 °C · Alt-üst 190–200 °C"))
             add(SeedStep(
                 6, "Yüzeye süt-su sür (yumurta yok)",
                 body = "{g:Süt (yüzey)} g süt ile {g:Su (yüzey)} g suyu karıştır; yumuşak fırçayla çok ince sür. Yumurta sürme: Akali'nin yüzeyi yumurtalı görünmüyor. Bir ekmeği fırına girmeden tart; iç sıcaklığı bu ekmekte ölçeceksin.",
@@ -502,7 +510,7 @@ object Seeds {
         pieceG = 100.0,
         flourType = "Kruvasan/viennoiserie unu (hedef: protein %12,5–13,5, W 300–340, düşme sayısı 280–350 sn)",
         mixMethod = "Stand mikser: düşük hız 4 dk, tuz, orta hız 4–6 dk; tereyağı 3–4 seferde; tam pencere. Hamur 24–26 °C.",
-        fermentMethod = "Poolish %10 (önceki akşam), tangzhong %5 (1:5). İlk mayalanma 24–26 °C 45–60 dk. Son mayalanma 28–30 °C, %75–80 nem, 70–100 dk.",
+        fermentMethod = "Poolish %10 (önceki akşam), tangzhong %5 (1:5). İlk mayalanma 24–26 °C 45–60 dk. Son mayalanma 28–30 °C, %75–80 nem, 55–100 dk (alarmdan sonra 10 dakikada bir parmak testi).",
         bakeMethod = "İnceltilmiş sarı-süt cilası tek kat. Fanlı 175–180 °C 12–13 dk (alt-üst 185–200 °C 13–14 dk). İç 92–94 °C.",
         stages = stagesPreferment,
         profile = RecipeProfile(
@@ -545,7 +553,7 @@ object Seeds {
             )
             addAll(bulkSteps())
             addAll(shapeSteps(4, 10, 15, ""))
-            addAll(proofSteps(5, "28–30 °C", 70, 100, "", "Fanlı 175–180 °C · Alt-üst 185–200 °C"))
+            addAll(proofSteps(5, "28–30 °C", 55, 100, "", "Fanlı 175–180 °C · Alt-üst 185–200 °C"))
             add(SeedStep(
                 6, "Cila (tek kat)",
                 body = "{liste:Cila (formül dışı)}{g:Yumurta sarısı (cila)} g sarıyı {g:Süt (cila)} g sütle çırparak incelt ve tek kat ince sür. Bir ekmeği fırına girmeden tart; iç sıcaklığı bu ekmekte ölçeceksin.",

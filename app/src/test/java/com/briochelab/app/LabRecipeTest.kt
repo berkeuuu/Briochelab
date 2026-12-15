@@ -171,12 +171,12 @@ class LabRecipeTest {
 
     @Test fun protokolSureleriBagimsizHesapla() {
         // AK uretim gunu (paralel on isitma haric, istege bagli 4 °C dahil):
-        // min 4+4+2+30+15+30+10+70+12+30 = 207 · max 4+6+4+30+30+60+15+100+14+45 = 308
+        // min 4+4+2+30+15+30+10+55+12+30 = 192 · max 4+6+4+30+30+60+15+100+14+45 = 308
         // onceki aksam: poolish 60 + buzdolabi 720..960 = 780..1020 (tangzhong sogumasi poolish beklerken, paralel)
         val t = LabCalc.timeTotals(Seeds.akali.steps.map { StepTime(it.tMin, it.tMax, it.day, it.parallel, it.optional) })
         assertEquals(780, t.prevMin)
         assertEquals(1020, t.prevMax)
-        assertEquals(207, t.dayMin)
+        assertEquals(192, t.dayMin)
         assertEquals(308, t.dayMax)
     }
 

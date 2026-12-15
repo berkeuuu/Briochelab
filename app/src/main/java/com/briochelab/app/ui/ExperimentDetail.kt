@@ -153,8 +153,14 @@ fun ExperimentDetailScreen(id: Long, tab: Int) {
     val missingCritical = criticalFields.filter { !snap.hasValue(it.first) }.map { it.second }
     val pending = (items ?: emptyList()).count { it.status == 0 }
 
+    val actx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize()) {
         CardBoxHeader(e)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = {
+                scope.launch { com.briochelab.app.data.ClaudeShare.share(actx, com.briochelab.app.data.ClaudeShare.experimentSummary(repo, id)) }
+            }, modifier = Modifier.testTag("share_claude_exp")) { Text("Claude'a gönder (özet)", fontSize = 13.sp) }
+        }
         // Adım adım üretimle yapılan denemede kontrol listesi üretim ekranındadır; burada gizlenir.
         val visible = tabNames.indices.filter { !(it == 2 && protocol.isNotEmpty()) }
         ScrollableTabRow(selectedTabIndex = visible.indexOf(tabIdx).coerceAtLeast(0), edgePadding = 0.dp) {

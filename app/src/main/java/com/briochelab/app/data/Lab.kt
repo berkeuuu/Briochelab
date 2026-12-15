@@ -72,21 +72,28 @@ object RecipeSnapshot {
 object TimerAlarms {
     const val CHANNEL = "briochelab_timers"
     const val EXTRA_LABEL = "label"
+    const val EXTRA_CHECK = "check"
     const val EXTRA_ID = "timerId"
+    const val EXTRA_MAX = "isMax"
 
-    private fun intent(ctx: Context, timerId: Long, label: String): PendingIntent {
+    /** Ust sinir alarmi ayri bir istek koduyla kurulur (alt sinir alarmi eski surumlerle ayni kodu kullanir). */
+    private const val MAX_OFFSET = 500_000_000
+
+    private fun intent(ctx: Context, timerId: Long, label: String, check: String = "", isMax: Boolean = false): PendingIntent {
         val i = Intent(ctx, TimerAlarmReceiver::class.java)
         i.putExtra(EXTRA_LABEL, label)
+        i.putExtra(EXTRA_CHECK, check)
         i.putExtra(EXTRA_ID, timerId)
+        i.putExtra(EXTRA_MAX, isMax)
         return PendingIntent.getBroadcast(
-            ctx, timerId.toInt(), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ctx, timerId.toInt() + (if (isMax) MAX_OFFSET else 0), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 
-    fun schedule(ctx: Context, timerId: Long, atMs: Long, label: String) {
+    fun schedule(ctx: Context, timerId: Long, atMs: Long, label: String, check: String = "", isMax: Boolean = false) {
         try {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val pi = intent(ctx, timerId, label)
+            val pi = intent(ctx, timerId, label, check, isMax)
             // Uygulama saati (AppClock) testlerde ileri sarilabilir; alarm sistem saatine gore kurulur.
             val wall = atMs - AppClock.offsetMs
             val exactOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
@@ -104,6 +111,7 @@ object TimerAlarms {
         try {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             am.cancel(intent(ctx, timerId, ""))
+            am.cancel(intent(ctx, timerId, "", isMax = true))
         } catch (e: Exception) {
         }
     }
@@ -123,14 +131,19 @@ object TimerAlarms {
 class TimerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val label = intent.getStringExtra(TimerAlarms.EXTRA_LABEL) ?: "Zamanlayıcı"
+        val check = intent.getStringExtra(TimerAlarms.EXTRA_CHECK).orEmpty().replace(Regex("\\{[^}]*\\}"), "…")
+        val isMax = intent.getBooleanExtra(TimerAlarms.EXTRA_MAX, false)
+        val text = label + (if (isMax) ": ÜST SINIR doldu, hemen kontrol et." else ": kontrol zamanı.") +
+            (if (check.isNotBlank()) " Kontrol: " + check else " Hamuru elle kontrol et.")
         val id = intent.getLongExtra(TimerAlarms.EXTRA_ID, 0L)
         TimerAlarms.ensureChannel(ctx)
         val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
         val pi = if (open == null) null else PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, TimerAlarms.CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("BriocheLab: kontrol zamanı")
-            .setContentText(label + " – alt süre doldu. Hamuru fiziksel kontrolle değerlendir.")
+            .setContentTitle(if (isMax) "BriocheLab: üst sınır doldu" else "BriocheLab: kontrol zamanı")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text + "\nSüre rehberdir; karar kontrole göre verilir."))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
@@ -138,7 +151,7 @@ class TimerAlarmReceiver : BroadcastReceiver() {
             .apply { if (pi != null) setContentIntent(pi) }
             .build()
         try {
-            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id.toInt(), n)
+            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id.toInt() + (if (isMax) 1_000_000 else 0), n)
         } catch (e: SecurityException) {
             // Bildirim izni verilmemis olabilir.
         }
@@ -183,7 +196,8 @@ class Production(private val ctx: Context, private val repo: Repo) {
         val t = RunTimer(runId = runId, stepId = step.id, startedAt = now, endsAt = now + min * 60_000L,
             maxEndsAt = now + max * 60_000L, label = step.timerLabel.ifBlank { step.title })
         val id = dao.insertTimer(t)
-        TimerAlarms.schedule(ctx, id, t.endsAt, t.label + " (" + step.title + ")")
+        TimerAlarms.schedule(ctx, id, t.endsAt, t.label + " (" + step.title + ")", step.checkText)
+        if (t.maxEndsAt > t.endsAt) TimerAlarms.schedule(ctx, id, t.maxEndsAt, t.label + " (" + step.title + ")", step.checkText, isMax = true)
         return t.copy(id = id)
     }
 

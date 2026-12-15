@@ -141,6 +141,7 @@ fun ProductionScreen(runId: Long) {
     val recipes by rememberFlow(emptyList<Recipe>()) { dao.recipes() }
     var stage by remember(runId) { mutableStateOf<Int?>(null) }
     var askFinish by remember { mutableStateOf(false) }
+    var noteAsk by remember { mutableStateOf(false) }
     val expanded = remember(runId) { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -177,7 +178,14 @@ fun ProductionScreen(runId: Long) {
         Column(Modifier.fillMaxWidth().background(BrownLight).padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text((exp?.code ?: "") + " · " + (recipe?.name ?: ""), fontWeight = FontWeight.Bold, color = Brown, fontSize = 15.sp, maxLines = 1, modifier = Modifier.testTag("run_code"))
             val doneSteps = steps.count { ("step:" + it.id) in done }
-            Text("Tamamlanan adım: " + doneSteps + "/" + steps.size, fontSize = 12.sp, color = Color(0xFF6B4A00))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tamamlanan adım: " + doneSteps + "/" + steps.size, fontSize = 12.sp, color = Color(0xFF6B4A00), modifier = Modifier.weight(1f))
+                TextButton(onClick = { noteAsk = true }, modifier = Modifier.testTag("quick_note")) { Text("✎ Not", fontSize = 13.sp) }
+                TextButton(onClick = {
+                    val e = eid
+                    if (e != null) scope.launch { com.briochelab.app.data.ClaudeShare.share(ctx, com.briochelab.app.data.ClaudeShare.experimentSummary(repo, e)) }
+                }, modifier = Modifier.testTag("share_claude")) { Text("Claude'a gönder", fontSize = 13.sp) }
+            }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp)) {
                 for (s in stages) {
                     val ok = stageComplete(s, steps, done)
@@ -198,9 +206,15 @@ fun ProductionScreen(runId: Long) {
                 for (t in running) {
                     val st = steps.firstOrNull { it.id == t.stepId }
                     val left = t.endsAt - now
+                    val toMax = t.maxEndsAt - now
+                    val (txt, col) = when {
+                        left > 0 -> Pair("kontrol zamanına " + LabCalc.clock(left), CalcInk)
+                        toMax > 0 -> Pair("KONTROL ZAMANI · üst sınıra " + LabCalc.clock(toMax), Color(0xFF8A5A00))
+                        else -> Pair("ÜST SINIR AŞILDI " + LabCalc.clock(toMax), Color(0xFFB00020))
+                    }
                     Text(
-                        "⏱ " + t.label + " (aşama " + (st?.stage ?: "?") + "): " + (if (left > 0) "kontrol " + LabCalc.clock(left) else "SÜRE DOLDU " + LabCalc.clock(left)),
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (left > 0) CalcInk else Color(0xFFB00020),
+                        "⏱ " + t.label + " (aşama " + (if (st == null) "?" else (stages.indexOf(st.stage) + 1).toString()) + "): " + txt,
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = col,
                         modifier = Modifier.clickable { if (st != null) go(st.stage) }
                     )
                 }
@@ -267,6 +281,38 @@ fun ProductionScreen(runId: Long) {
                 }
             }
         }
+    }
+
+    if (noteAsk) {
+        var text by remember { mutableStateOf("") }
+        val curStep = steps.firstOrNull { it.stage == cur && ("step:" + it.id) !in done } ?: steps.lastOrNull { it.stage == cur }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { noteAsk = false },
+            title = { Text("Not ekle") },
+            text = {
+                Column {
+                    Text("Aşama " + (stages.indexOf(cur) + 1) + (if (curStep != null) " · " + curStep.title else ""), fontSize = 13.sp, color = Color(0xFF6B6B6B))
+                    TextEdit("Ne oldu? (ör. tuz kuru malzemeyle girdi)", "", { text = it }, modifier = Modifier.testTag("quick_note_text"), minLines = 3)
+                    Hint("Not saatiyle birlikte denemeye kaydedilir; 'Claude'a gönder' özetinde de görünür.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    noteAsk = false
+                    val e = eid
+                    val body = text.trim()
+                    if (e != null && body.isNotEmpty()) scope.launch {
+                        dao.insertNote(
+                            com.briochelab.app.data.ExperimentNote(
+                                experimentId = e, stage = cur, title = curStep?.title ?: "",
+                                tags = "üretim", body = body, createdAt = com.briochelab.app.data.AppClock.now()
+                            )
+                        )
+                    }
+                }, modifier = Modifier.testTag("quick_note_save")) { Text("Kaydet") }
+            },
+            dismissButton = { TextButton(onClick = { noteAsk = false }) { Text("Vazgeç") } }
+        )
     }
 
     if (askFinish) {

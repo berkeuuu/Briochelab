@@ -302,6 +302,18 @@ interface BDao {
     @Query("SELECT * FROM production_runs WHERE experimentId = :expId ORDER BY startedAt DESC LIMIT 1")
     fun runOfExperiment(expId: Long): Flow<ProductionRun?>
 
+    @Query("SELECT * FROM production_runs WHERE experimentId = :expId ORDER BY startedAt DESC LIMIT 1")
+    suspend fun runOfExperimentOnce(expId: Long): ProductionRun?
+
+    @Query("SELECT * FROM sensory_evaluations WHERE experimentId = :expId LIMIT 1")
+    suspend fun evaluationOnce(expId: Long): SensoryEvaluation?
+
+    @Query("SELECT * FROM staling_checks WHERE experimentId = :expId ORDER BY hourMark")
+    suspend fun stalingOnce(expId: Long): List<StalingCheck>
+
+    @Query("SELECT * FROM experiment_notes WHERE experimentId = :expId ORDER BY createdAt")
+    suspend fun notesOnce(expId: Long): List<ExperimentNote>
+
     @Insert
     suspend fun insertRun(r: ProductionRun): Long
 

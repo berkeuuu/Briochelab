@@ -130,7 +130,7 @@ class MigrationTest {
             val r = dao.recipeByCode(sr.code)!!
             val vs = dao.versionsOfOnce(r.id).sortedBy { it.versionNo }
             assertEquals(sr.code, 2, vs.size)
-            assertEquals(Seeds.V2_NOTE, vs.last().note)
+            assertEquals(Seeds.CURRENT_NOTE, vs.last().note)
             assertEquals(vs.first().id, vs.last().parentVersionId)
             assertEquals(sr.steps.size, dao.stepsOnce(vs.last().id).size)
             assertEquals(sr.ings.size, dao.ingredientsOfOnce(vs.last().id).size)
@@ -143,8 +143,31 @@ class MigrationTest {
         assertEquals(akV1.id, dao.getExperiment(expId)!!.versionId)
         // Tekrar calismaz
         repo.ensureDefaults()
-        assertEquals(0, repo.upgradeSeedsToV2())
+        assertEquals(0, repo.upgradeSeeds())
         assertEquals(2, dao.versionsOfOnce(ak.id).size)
+        db.close()
+    }
+
+    @Test fun surum12KurulumunaV3EklenirDenemelerKorunur() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDb::class.java).allowMainThreadQueries().build()
+        val dao = db.dao()
+        val repo = Repo(ctx, db)
+        val prefs = ctx.getSharedPreferences("briochelab", Context.MODE_PRIVATE)
+        // 1.2.0 kurulumu: v1 + v2 var, v3 isareti yok
+        prefs.edit().putBoolean(Seeds.PREF_KEY, true).putBoolean(Seeds.PREF_KEY_V2, true).putBoolean(Seeds.PREF_KEY_V3, false).apply()
+        for (sr in Seeds.all) repo.installSeed(sr)
+        val ak = dao.recipeByCode("R-AK")!!
+        val v1 = dao.versionsOfOnce(ak.id).single()
+        val v2id = dao.insertVersion(v1.copy(id = 0, versionNo = 2, parentVersionId = v1.id, note = Seeds.V2_NOTE))
+        val expId = dao.insertExperiment(com.briochelab.app.data.Experiment(code = "AK-003", name = "üretim", date = 1, versionId = v2id, createdAt = 1))
+        repo.ensureDefaults()
+        val vs = dao.versionsOfOnce(ak.id).sortedBy { it.versionNo }
+        assertEquals(3, vs.size)
+        assertEquals(Seeds.CURRENT_NOTE, vs.last().note)
+        assertEquals(v2id, vs.last().parentVersionId)
+        assertEquals(v2id, dao.getExperiment(expId)!!.versionId)
+        repo.ensureDefaults()
+        assertEquals(3, dao.versionsOfOnce(ak.id).size)
         db.close()
     }
 }
